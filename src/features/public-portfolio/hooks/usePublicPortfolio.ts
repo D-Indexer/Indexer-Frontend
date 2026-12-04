@@ -18,6 +18,19 @@ export interface Divergence {
   onChain: string | number
 }
 
+/** Everything the "How this was verified" panel shows, so a viewer can repeat the checks without this site. */
+export interface VerificationFacts {
+  contractId: string
+  network: string
+  owner: string
+  onChainCid: string | null
+  templateId: number | null
+  /** Unix timestamp (seconds) recorded by the contract at mint time, when known. */
+  mintedAt: number | null
+  /** Whether the displayed content was fetched from IPFS by the on-chain CID. */
+  contentLoaded: boolean
+}
+
 export interface PublicPortfolio {
   /** CID the content was loaded from: the on-chain one when the chain could be read. */
   cid: string | null
@@ -30,6 +43,7 @@ export interface PublicPortfolio {
   divergence: Divergence[]
   templateId: number | null
   verification: Verification
+  facts: VerificationFacts
 }
 
 interface ContentResult {

@@ -164,6 +164,13 @@ export const computePortfolioCid = (content: PortfolioContent) => computeRawCidV
 export const ipfsService = {
   gatewayUrl: (cid: string) => `${env.ipfsGatewayUrl}/${cid}`,
 
+  /** URL for links users open in the browser: subdomain gateway when configured, else the path gateway. */
+  gatewayBrowseUrl: (cid: string) => {
+    if (!env.ipfsSubdomainGateway) return `${env.ipfsGatewayUrl}/${cid}`
+    const base = new URL(env.ipfsSubdomainGateway)
+    return `${base.protocol}//${toDnsSafeCid(cid)}.ipfs.${base.host}/`
+  },
+
   /**
    * Uploads portfolio JSON through Indexer-Backend `POST /upload` (the backend pins it on its IPFS
    * node; no IPFS credentials live in the browser). The returned CID must pass the contract's CID
@@ -177,6 +184,10 @@ export const ipfsService = {
     const bytes = new TextEncoder().encode(text)
     const form = new FormData()
     form.append('file', new Blob([bytes], { type: 'application/json' }), 'portfolio.json')
+
+    if (env.ipfsDevKuboApi) {
+      return uploadToDevKubo(env.ipfsDevKuboApi, form, bytes)
+    }
 
     let cid: string | undefined
     try {

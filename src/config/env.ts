@@ -22,6 +22,8 @@ export interface AppConfig {
   /** Sentry-compatible DSN. Empty disables error reporting (and its bundle cost). */
   errorReportingDsn: string
   folderContractId: string
+  /** Dev-only Kubo HTTP API base URL; always empty in production builds. */
+  ipfsDevKuboApi: string
   ipfsGatewayUrl: string
   rumEndpoint: string
   rumSampleRate: number
@@ -263,12 +265,31 @@ export const envVarNames = Object.fromEntries(
     })
   }
 
+  const ipfsSubdomainGateway = trimTrailingSlash(read(raw, 'VITE_IPFS_SUBDOMAIN_GATEWAY'))
+  if (ipfsSubdomainGateway && !isHttpUrl(ipfsSubdomainGateway)) {
+    errors.push({ variable: 'VITE_IPFS_SUBDOMAIN_GATEWAY', message: `"${ipfsSubdomainGateway}" is not an http(s) URL.` })
+  }
+
+  let ipfsDevKuboApi = trimTrailingSlash(read(raw, 'VITE_IPFS_DEV_KUBO_API'))
+  if (ipfsDevKuboApi) {
+    if (raw.PROD === true) {
+      errors.push({
+        variable: 'VITE_IPFS_DEV_KUBO_API',
+        message: 'Dev-only option: it must not be set in production builds. Remove it and upload through the backend.',
+      })
+      ipfsDevKuboApi = ''
+    } else if (!isHttpUrl(ipfsDevKuboApi)) {
+      errors.push({ variable: 'VITE_IPFS_DEV_KUBO_API', message: `"${ipfsDevKuboApi}" is not an http(s) URL.` })
+    }
+  }
+
   return {
     config: {
       apiUrl,
       demoMode,
       errorReportingDsn,
       folderContractId,
+      ipfsDevKuboApi,
       ipfsGatewayUrl,
       rumEndpoint,
       rumSampleRate,

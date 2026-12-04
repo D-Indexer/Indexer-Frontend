@@ -1,5 +1,6 @@
 export { DivergenceNotice } from './components/DivergenceNotice'
 export { VerificationBadge } from './components/VerificationBadge'
+export { VerificationDetails, buildVerificationCommands } from './components/VerificationDetails'
 export { loadPublicPortfolio, usePublicPortfolio } from './hooks/usePublicPortfolio'
 export type { Divergence, PublicPortfolio, Verification } from './hooks/usePublicPortfolio'
 export { PortfolioView } from './templates/PortfolioView'
