@@ -13,8 +13,32 @@ module.exports = {
     ecmaVersion: 'latest',
     sourceType: 'module',
   },
-  plugins: ['@typescript-eslint'],
+  plugins: ['@typescript-eslint', 'jsdoc'],
   rules: {
+    'no-restricted-globals': [
+      'error',
+      {
+        name: 'localStorage',
+        message: 'Use the typed storage wrapper in src/services/storage instead.',
+      },
+      {
+        name: 'sessionStorage',
+        message: 'Use the typed storage wrapper in src/services/storage instead.',
+      },
+    ],
+    'no-restricted-properties': [
+      'error',
+      {
+        object: 'window',
+        property: 'localStorage',
+        message: 'Use the typed storage wrapper in src/services/storage instead.',
+      },
+      {
+        object: 'window',
+        property: 'sessionStorage',
+        message: 'Use the typed storage wrapper in src/services/storage instead.',
+      },
+    ],
     '@typescript-eslint/no-explicit-any': 'error',
     '@typescript-eslint/no-unused-vars': [
       'error',
@@ -24,4 +48,12 @@ module.exports = {
       },
     ],
   },
+  overrides: [
+    {
+      files: ['src/services/**/*.ts', 'src/services/**/*.tsx'],
+      rules: {
+        '@typescript-eslint/no-non-null-assertion': 'error',
+      },
+    },
+  ],
 }

@@ -57,9 +57,26 @@ describe('PublicPortfolioPage', () => {
       'href',
       `https://stellar.expert/explorer/testnet/account/${OWNER}`,
     )
+    expect(screen.getByRole('link', { name: /example.com/ })).toHaveAttribute('href', 'https://example.com')
+    expect(screen.queryByText('Website')).not.toBeInTheDocument()
     // The on-chain CID wins over a possibly stale indexer CID.
     expect(data.getPortfolioContent).toHaveBeenCalledWith(CID_V2)
     expect(chain.verifyPortfolio).toHaveBeenCalledWith(OWNER)
+  })
+
+  it('renders structured link labels and kinds, including email links', async () => {
+    data.getPortfolioContent.mockResolvedValue({
+      ...content,
+      links: ['mailto:jane@example.com'],
+      link_meta: [{ kind: 'email', url: 'mailto:jane@example.com', label: 'Contact Jane' }],
+    })
+    renderPage()
+
+    const emailLink = await screen.findByRole('link', { name: /Contact Jane/ })
+    expect(emailLink).toHaveAttribute('href', 'mailto:jane@example.com')
+    expect(emailLink).toHaveAttribute('target', '_self')
+    expect(emailLink).not.toHaveAccessibleName(/opens in a new tab/)
+    expect(screen.getByText('Email')).toBeInTheDocument()
   })
 
   it('shows "not found" for an unknown folder', async () => {
@@ -92,11 +109,56 @@ describe('PublicPortfolioPage', () => {
     expect(screen.getByText('Verified on Stellar')).toBeInTheDocument()
   })
 
+  it('renders a malformed-content state when the document fails validation', async () => {
+    data.getPortfolioContent.mockRejectedValue(
+      Object.assign(new Error('Content at bafy is not a valid portfolio document.'), { name: 'IpfsError', code: 'invalid_shape' }),
+    )
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/malformed and cannot be displayed/)
+    expect(screen.queryByRole('heading', { level: 1, name: 'Jane Doe' })).not.toBeInTheDocument()
+  })
+
   it('shows backend errors with a retry button', async () => {
     data.getFolderByName.mockRejectedValueOnce(new Error('Could not reach the Folder backend.'))
     renderPage()
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the Folder backend.')
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Jane Doe' })).toBeInTheDocument()
+  })
+
+  it('renders indexed content as "Verifying…" before the chain answers, then uses it when CIDs match', async () => {
+    let resolveChain: (value: boolean) => void = () => undefined
+    chain.verifyPortfolio.mockReturnValue(new Promise<boolean>((resolve) => (resolveChain = resolve)))
+    chain.getOnChainPortfolio.mockResolvedValue({ ipfsCid: CID_V1, templateId: 3, mintedAt: 0 })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Jane Doe' })).toBeInTheDocument()
+    expect(screen.getByText('Verifying…')).toBeInTheDocument()
+    expect(screen.queryByText('Verified on Stellar')).not.toBeInTheDocument()
+    resolveChain(true)
+    expect(await screen.findByText('Verified on Stellar')).toBeInTheDocument()
+    expect(data.getPortfolioContent).toHaveBeenCalledTimes(1)
+  })
+
+  it('discards the speculative content and fetches the on-chain CID when they differ', async () => {
+    let resolveChain: (value: boolean) => void = () => undefined
+    chain.verifyPortfolio.mockReturnValue(new Promise<boolean>((resolve) => (resolveChain = resolve)))
+    data.getPortfolioContent.mockImplementation(async (cid: string) => ({ ...content, name: cid === CID_V1 ? 'Stale Name' : 'Jane Doe' }))
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Stale Name' })).toBeInTheDocument()
+    expect(screen.queryByText('Verified on Stellar')).not.toBeInTheDocument()
+    resolveChain(true)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Jane Doe' })).toBeInTheDocument()
+    expect(screen.getByText('Verified on Stellar')).toBeInTheDocument()
+    expect(data.getPortfolioContent).toHaveBeenCalledWith(CID_V2)
+  })
+
+  it('renders Markdown for content_format "markdown" and keeps older documents as plain text', async () => {
+    data.getPortfolioContent.mockResolvedValue({ ...content, bio: 'I **run** things.', content_format: 'markdown' })
+    const { unmount } = renderPage()
+    expect(await screen.findByText('run')).toHaveProperty('tagName', 'STRONG')
+    unmount()
+    data.getPortfolioContent.mockResolvedValue({ ...content, bio: 'I **run** things.' })
+    renderPage()
+    expect(await screen.findByText('I **run** things.')).toBeInTheDocument()
   })
 })
