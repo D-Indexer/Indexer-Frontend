@@ -1,5 +1,6 @@
 import { env } from '@/config/env'
 import { knownTemplateMetadata } from '@/data/knownTemplateMetadata'
+import { injectFault } from '@/services/faults/faults'
 import { apiClient } from '@/services/http/client'
 import { toApiError } from '@/services/http/errors'
 import type { PortfolioContent, Template, TemplateMetadata } from '@/types'
@@ -236,6 +237,8 @@ export const ipfsService = {
     const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal
     const timeoutError = () =>
       new IpfsError(`The IPFS gateway (${env.ipfsGatewayUrl}) took too long to respond. Try again in a moment.`, 'timeout')
+
+    if (import.meta.env.DEV) await injectFault('ipfs')
 
     let response: Response
     try {

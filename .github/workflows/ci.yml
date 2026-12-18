@@ -124,12 +124,43 @@ jobs:
             await core.summary.addRaw(body).write()
             core.info(body)
       - run: npm run build
+      - name: Upload JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-node${{ matrix.node }}
+          path: reports/vitest-junit.xml
+          if-no-files-found: ignore
+
+  flaky:
+    name: flaky-test detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Download JUnit reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: junit-*
+          path: reports
+      - name: Detect flaky tests and validate quarantine
+        run: node scripts/flaky-tests.mjs --reports reports --quarantine quarantine.json --out reports/flaky.json
+      - name: Upload flaky report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flaky-report
+          path: reports/flaky.json
+          if-no-files-found: ignore
 
   # Single required status check: branch protection only needs "ci-required".
   ci-required:
     name: ci-required
     if: always()
-    needs: [typecheck, lint, test, build]
+    needs: [typecheck, lint, test, build, flaky]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -139,6 +170,7 @@ jobs:
           echo "lint:      ${{ needs.lint.result }}"
           echo "test:      ${{ needs.test.result }}"
           echo "build:     ${{ needs.build.result }}"
+          echo "flaky:     ${{ needs.flaky.result }}"
           if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "true" ]; then
             echo "::error::One or more CI jobs did not succeed."
             exit 1
