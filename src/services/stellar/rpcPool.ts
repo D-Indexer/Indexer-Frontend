@@ -16,6 +16,8 @@ export interface RpcPoolOptions {
   maxLedgerLag?: number
   /** How long a health/latency probe is trusted before it is refreshed. */
   probeTtlMs?: number
+  /** How long a per-account `minLedger` requirement is honoured before it expires. */
+  minLedgerTtlMs?: number
   now?: () => number
   createServer?: (url: string) => RpcProvider
 }
@@ -45,6 +47,7 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
   const cooldownMs = options.cooldownMs ?? 30_000
   const maxLedgerLag = options.maxLedgerLag ?? 5
   const probeTtlMs = options.probeTtlMs ?? 15_000
+  const minLedgerTtlMs = options.minLedgerTtlMs ?? 30_000
   const now = options.now ?? (() => Date.now())
   const createServer = options.createServer ?? defaultCreateServer
 
@@ -60,7 +63,30 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
     probedAt: 0,
   }))
 
+  /** Per-account read-your-writes requirement: reads must hit a provider at or above `minLedger`. */
+  const minLedgers = new Map<string, { minLedger: number; expiresAt: number }>()
+
   const bestLedger = () => providers.reduce((best, provider) => Math.max(best, provider.ledger), 0)
+
+  /** Drops expired requirements and returns the still-active `minLedger` for `account`, if any. */
+  const activeMinLedger = (account?: string): number | null => {
+    if (!account) return null
+    const entry = minLedgers.get(account)
+    if (!entry) return null
+    if (entry.expiresAt <= now()) {
+      minLedgers.delete(account)
+      return null
+    }
+    return entry.minLedger
+  }
+
+  /** Records that `account` was written at `ledger`; reads for it must not use older providers. */
+  const requireMinLedger = (account: string, ledger: number) => {
+    if (!account || !Number.isFinite(ledger) || ledger <= 0) return
+    const existing = activeMinLedger(account)
+    const minLedger = existing === null ? ledger : Math.max(existing, ledger)
+    minLedgers.set(account, { minLedger, expiresAt: now() + minLedgerTtlMs })
+  }
 
   const isHealthy = (provider: ProviderState) => provider.cooldownUntil <= now()
 
@@ -69,11 +95,15 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
     return best > 0 && provider.ledger > 0 && best - provider.ledger > maxLedgerLag
   }
 
-  /** Healthy providers first, then by latency, then by configured order. */
-  const ordered = () => {
-    const healthy = providers.filter((provider) => isHealthy(provider) && !isLagging(provider))
-    const candidates = healthy.length > 0 ? healthy : providers.filter(isHealthy)
-    const pool = candidates.length > 0 ? candidates : providers
+  /**
+   * Healthy providers first, then by latency, then by configured order. When `minLedger` is set,
+   * only providers whose latest ledger is at least `minLedger` are eligible.
+   */
+  const ordered = (minLedger: number | null = null) => {
+    const eligible = minLedger === null ? providers : providers.filter((provider) => provider.ledger >= minLedger)
+    const healthy = eligible.filter((provider) => isHealthy(provider) && !isLagging(provider))
+    const candidates = healthy.length > 0 ? healthy : eligible.filter(isHealthy)
+    const pool = candidates.length > 0 ? candidates : eligible
     return [...pool].sort((a, b) => a.latencyMs - b.latencyMs)
   }
 
@@ -107,14 +137,20 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
     )
   }
 
-  const read = async <T>(call: (server: RpcProvider) => Promise<T>): Promise<T> => {
+  const read = async <T>(
+    call: (server: RpcProvider) => Promise<T>,
+    { account }: { account?: string } = {},
+  ): Promise<T> => {
     await probe()
+    const minLedger = activeMinLedger(account)
     let lastError: unknown
-    for (const provider of ordered()) {
+    for (const provider of ordered(minLedger)) {
       const startedAt = now()
       try {
         const result = await call(provider.server)
         markSuccess(provider, startedAt)
+        // The requirement is satisfied once a provider at or above `minLedger` answered.
+        if (minLedger !== null && account) minLedgers.delete(account)
         return result
       } catch (error) {
         // "Not found" is a real answer, not a provider outage: do not fail over.

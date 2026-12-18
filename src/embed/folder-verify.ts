@@ -2,6 +2,9 @@ import { env } from '@/config/env'
 import { stellarService } from '@/services/stellar/stellarService'
 import { verifyFolder, type EmbedState, type VerifyDeps } from './verifyFolder'
 
+export { verifyFolder }
+export type { EmbedState, VerifyDeps }
+
 const STYLE = `
 :host { display: inline-block; font: 14px/1.4 system-ui, sans-serif; }
 .box { display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px; border: 1px solid #d9e0ea; border-radius: 8px; background: #fff; color: #172033; }
@@ -35,8 +38,12 @@ const text = (tag: string, className: string, value: string) => {
   return element
 }
 
+/** Base class that keeps the module importable in SSR (no `HTMLElement` global there). */
+const HTMLElementBase: typeof HTMLElement =
+  typeof HTMLElement === 'undefined' ? (class {} as unknown as typeof HTMLElement) : HTMLElement
+
 /** `<folder-verify name="jane.folder">`: shows live on-chain verification. Rendered in Shadow DOM, no global CSS. */
-export class FolderVerify extends HTMLElement {
+export class FolderVerify extends HTMLElementBase {
   static observedAttributes = ['name', 'site-url']
   private run = 0
 
@@ -51,7 +58,7 @@ export class FolderVerify extends HTMLElement {
 
   private render(state: EmbedState | { status: 'loading' }) {
     const root = this.shadowRoot
-    if (!root) return
+    if (!root || typeof document === 'undefined') return
     const name = this.getAttribute('name') ?? ''
     const box = document.createElement('div')
     box.className = 'box'
@@ -89,6 +96,7 @@ export class FolderVerify extends HTMLElement {
   }
 
   private async refresh() {
+    if (typeof document === 'undefined') return
     const run = ++this.run
     this.render({ status: 'loading' })
     const state = await verifyFolder(this.getAttribute('name') ?? '', deps)
@@ -96,4 +104,10 @@ export class FolderVerify extends HTMLElement {
   }
 }
 
-if (!customElements.get('folder-verify')) customElements.define('folder-verify', FolderVerify)
+/** Registers the element; a no-op during SSR where `customElements` does not exist. */
+export const registerFolderVerify = (): void => {
+  if (typeof customElements === 'undefined') return
+  if (!customElements.get('folder-verify')) customElements.define('folder-verify', FolderVerify)
+}
+
+registerFolderVerify()
