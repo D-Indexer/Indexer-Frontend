@@ -1,0 +1,74 @@
+[
+  {
+    "title": "Public verification: entry point",
+    "file": "src/features/public-portfolio/hooks/usePublicPortfolio.ts",
+    "pattern": "export const loadPublicPortfolio",
+    "description": "`loadPublicPortfolio` resolves the folder, checks the chain and loads the content by the on-chain CID."
+  },
+  {
+    "title": "Indexer lookup",
+    "file": "src/features/public-portfolio/hooks/usePublicPortfolio.ts",
+    "pattern": "getFolderByName",
+    "description": "The folder name is resolved to an owner through the indexer."
+  },
+  {
+    "title": "Chain and indexer in parallel",
+    "file": "src/features/public-portfolio/hooks/usePublicPortfolio.ts",
+    "pattern": "verifyPortfolio",
+    "description": "`verify_portfolio` runs alongside the indexer read; demo mode skips the chain entirely."
+  },
+  {
+    "title": "Divergence detection",
+    "file": "src/features/public-portfolio/hooks/usePublicPortfolio.ts",
+    "pattern": "divergence.push",
+    "description": "When the indexed CID or template differs from the chain, a divergence is recorded."
+  },
+  {
+    "title": "The verdict",
+    "file": "src/features/public-portfolio/verdict.ts",
+    "pattern": "export const portfolioVerdict",
+    "description": "`portfolioVerdict` turns the verification into the badge the page shows."
+  },
+  {
+    "title": "Verdict wording",
+    "file": "src/features/public-portfolio/verdict.ts",
+    "pattern": "export const describeVerification",
+    "description": "Each verification status has one title and detail shared by the UI and the CLI."
+  },
+  {
+    "title": "Trustless IPFS fetch",
+    "file": "src/services/ipfs/trustless.ts",
+    "pattern": "export const fetchTrustless",
+    "description": "Content is fetched as a CAR and verified against the expected CID."
+  },
+  {
+    "title": "Verified blocks",
+    "file": "src/services/ipfs/trustless.ts",
+    "pattern": "export const readVerifiedBlocks",
+    "description": "Every block is hashed and checked against the root before it is used."
+  },
+  {
+    "title": "Assemble the file",
+    "file": "src/services/ipfs/trustless.ts",
+    "pattern": "export const assembleFile",
+    "description": "The verified blocks are assembled into the original file bytes."
+  },
+  {
+    "title": "Proof bundle",
+    "file": "src/features/public-portfolio/proofBundle.ts",
+    "pattern": "export const buildProofBundle",
+    "description": "A proof bundle captures the on-chain CID and the content for offline checking."
+  },
+  {
+    "title": "Verify a proof bundle",
+    "file": "src/features/public-portfolio/proofBundle.ts",
+    "pattern": "export const verifyProofBundle",
+    "description": "`verifyProofBundle` recomputes the CID and checks it against the bundle."
+  },
+  {
+    "title": "Download the proof",
+    "file": "src/features/public-portfolio/downloadProof.ts",
+    "pattern": "export const createProofBundle",
+    "description": "The public page offers the proof bundle as a JSON download."
+  }
+]

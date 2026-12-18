@@ -25,6 +25,7 @@ export interface ReadCacheOptions {
 interface CacheEntry {
   ledger: number
   value: unknown
+  storedAt: number
 }
 
 const DEFAULT_MAX_ENTRIES = 100
@@ -36,7 +37,7 @@ export const createReadCache = ({ getLedger, maxEntries = DEFAULT_MAX_ENTRIES }:
 
   const store = (key: string, ledger: number, value: unknown) => {
     entries.delete(key)
-    entries.set(key, { ledger, value })
+    entries.set(key, { ledger, value, storedAt: Date.now() })
     while (entries.size > maxEntries) {
       const oldest = entries.keys().next().value
       if (oldest === undefined) break
@@ -111,6 +112,14 @@ export const createReadCache = ({ getLedger, maxEntries = DEFAULT_MAX_ENTRIES }:
     },
 
     size: () => entries.size,
+
+    /** Snapshot of the cached entries for the debug panel (keys, ledger and age). */
+    entries: () =>
+      [...entries.entries()].map(([key, entry]) => ({
+        key,
+        ledger: entry.ledger,
+        ageMs: Date.now() - entry.storedAt,
+      })),
   }
 }
 

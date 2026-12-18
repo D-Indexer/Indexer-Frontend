@@ -1,0 +1,60 @@
+name: E2E (real Freighter)
+
+# Issue #408: loads the pinned, checksum-verified Freighter extension into a persistent Chromium
+# context and runs connect → claim → mint → public page verification against testnet.
+# Nightly and on Freighter dependency updates only — never on fork PRs, and the testnet mnemonic
+# is only ever read from repository secrets, which GitHub does not expose to fork workflows.
+
+on:
+  schedule:
+    # Nightly at 02:30 UTC.
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'e2e/freighter/**'
+      - '.github/workflows/e2e-freighter.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-freighter-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  freighter:
+    name: Real Freighter E2E (testnet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Same-repo PRs only: fork PRs never receive the testnet mnemonic.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
+      FREIGHTER_TESTNET_MNEMONIC: ${{ secrets.FREIGHTER_TESTNET_MNEMONIC }}
+      FREIGHTER_PASSWORD: ${{ secrets.FREIGHTER_PASSWORD }}
+      VITE_API_URL: ${{ vars.E2E_API_URL }}
+      VITE_FOLDER_CONTRACT_ID: ${{ vars.E2E_FOLDER_CONTRACT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run real-wallet E2E
+        run: npx playwright test e2e/freighter --project=desktop
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-freighter-report
+          path: playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
