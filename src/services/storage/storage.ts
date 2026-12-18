@@ -104,6 +104,51 @@ export const createStorageEntry = <T>(name: string, definition: StorageKeyDefini
   return { clear, key, read, write }
 }
 
+/**
+ * Wallet-scoped storage: every key is namespaced by account address so one account's
+ * persisted data (activity, drafts, pending transactions, caches) can never be read by
+ * another account, and can be purged in one call on disconnect.
+ */
+export interface ScopedStorage {
+  /** Full namespaced key for a scoped name, e.g. `folder.wallet.<address>.activity`. */
+  key: (name: string) => string
+  /** Removes every key belonging to this address. Returns the number of keys removed. */
+  purge: () => number
+  /** Creates a typed, versioned entry scoped to this address. */
+  entry: <T>(name: string, definition: StorageKeyDefinition<T>) => StorageEntry<T>
+}
+
+const scopedPrefix = (address: string) => `${STORAGE_NAMESPACE}wallet.${address}.`
+
+export const scopedStorage = (address: string): ScopedStorage => {
+  const prefix = scopedPrefix(address)
+  return {
+    key: (name) => `${prefix}${name}`,
+    entry: (name, definition) => createStorageEntry(`wallet.${address}.${name}`, definition),
+    purge: () => {
+      const store = getStore()
+      if (!store) return 0
+      const keys: string[] = []
+      try {
+        for (let index = 0; index < store.length; index += 1) {
+          const key = store.key(index)
+          if (key && key.startsWith(prefix)) keys.push(key)
+        }
+      } catch {
+        return 0
+      }
+      keys.forEach((key) => {
+        try {
+          store.removeItem(key)
+        } catch {
+          // Keep purging the remaining keys.
+        }
+      })
+      return keys.length
+    },
+  }
+}
+
 /** Removes every namespaced key. Returns the number of keys removed. */
 export const clearNamespacedStorage = (): number => {
   const store = getStore()

@@ -16,6 +16,7 @@ interface ActivityStoreState {
   addActivity: (item: Omit<ActivityTx, 'id' | 'timestamp'>) => string
   clearActivities: (address: string) => void
   getActivities: (address: string) => ActivityTx[]
+  purgeAddress: (address: string) => void
   updateActivity: (id: string, address: string, updates: Partial<ActivityTx>) => void
 }
 
@@ -68,6 +69,15 @@ export const useActivityStore = create<ActivityStoreState>()(
             [address]: [],
           },
         }))
+      },
+
+      /** Drops every in-memory activity for an address (used on account switch / disconnect). */
+      purgeAddress: (address) => {
+        set((state) => {
+          if (!(address in state.activities)) return state
+          const { [address]: _removed, ...rest } = state.activities
+          return { activities: rest }
+        })
       },
 
       getActivities: (address) => {
