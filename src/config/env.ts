@@ -18,6 +18,8 @@ export type ExplorerType = 'stellar.expert' | 'stellarchain' | 'none'
 
 export interface AppConfig {
   apiUrl: string
+  /** Enables the in-app developer debug panel. Off in production unless set. */
+  debugPanel: boolean
   demoMode: boolean
   /** Sentry-compatible DSN. Empty disables error reporting (and its bundle cost). */
   errorReportingDsn: string
@@ -179,6 +181,16 @@ export const envSchema: EnvVarSchema[] = [
     example: defaults.ipfsGatewayUrl,
     validation: 'http(s) URL',
     parse: (value) => parseHttpUrl(value || defaults.ipfsGatewayUrl),
+  },
+  {
+    name: 'VITE_DEBUG_PANEL',
+    key: 'debugPanel',
+    description:
+      'Enables the in-app developer debug panel (stores, RPC pool health, caches, recent events). Off in production unless set.',
+    default: 'false',
+    example: 'false',
+    validation: '`true` enables it',
+    parse: (value) => ({ value: value === 'true' }),
   },
   {
     name: 'VITE_DEMO_MODE',

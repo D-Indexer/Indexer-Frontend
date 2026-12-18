@@ -261,6 +261,18 @@ export const stellarService = {
   /** Cache hit/miss counters for diagnostics. */
   readCacheMetrics: () => readCache.metrics(),
 
+  /** Debug panel: cached read entries with their ledger and age. */
+  readCacheEntries: () => readCache.entries(),
+
+  /** Debug panel: drops every cached read. */
+  clearReadCache: () => readCache.clear(),
+
+  /** Debug panel: RPC provider health, latency and cooldown. */
+  rpcProviderHealth: () => getPool().health(),
+
+  /** Debug panel: forces the next RPC call onto the provider at `index`. */
+  forceRpcProvider: (index: number) => getPool().forceProvider(index),
+
   /** Drops cached reads of `owner` (e.g. after a write made outside this service). */
   invalidateReads: (owner: string) => invalidateOwner(owner),
 }
