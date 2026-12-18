@@ -1,0 +1,74 @@
+[
+  {
+    "title": "Claim a folder: entry point",
+    "file": "src/features/folder/components/ClaimFolderForm.tsx",
+    "pattern": "export const ClaimFolderForm",
+    "description": "The claim flow starts here. The form validates the name, checks availability, then submits `claim_folder`."
+  },
+  {
+    "title": "Name validation mirrors the contract",
+    "file": "src/features/folder/components/ClaimFolderForm.tsx",
+    "pattern": "validateFolderName\\(name\\)",
+    "description": "Client-side validation reuses the same rules as the contract before any transaction is built."
+  },
+  {
+    "title": "Availability lookup",
+    "file": "src/features/folder/components/ClaimFolderForm.tsx",
+    "pattern": "lookupInFlight",
+    "description": "Availability is debounced and aborted on change so stale responses never overwrite the current name."
+  },
+  {
+    "title": "Submit builds the contract write",
+    "file": "src/features/folder/components/ClaimFolderForm.tsx",
+    "pattern": "method: 'claim_folder'",
+    "description": "The form hands a `FolderWrite` to `useContractTx`, which owns the build → sign → submit pipeline."
+  },
+  {
+    "title": "Transaction hook",
+    "file": "src/features/transactions/hooks/useContractTx.ts",
+    "pattern": "export const useContractTx",
+    "description": "`useContractTx` tracks stages, records activity and surfaces contract errors for every write."
+  },
+  {
+    "title": "Write union type",
+    "file": "src/services/stellar/stellarService.ts",
+    "pattern": "method: 'claim_folder'",
+    "description": "`FolderWrite` is the single source of truth for the contract methods the app can call."
+  },
+  {
+    "title": "Argument encoding",
+    "file": "src/services/stellar/stellarService.ts",
+    "pattern": "export const toArgs",
+    "description": "`toArgs` converts the write into Soroban `ScVal` arguments, including the owner address."
+  },
+  {
+    "title": "Build the invoke transaction",
+    "file": "src/services/stellar/stellarService.ts",
+    "pattern": "export const buildInvokeTransaction",
+    "description": "The transaction is assembled from the contract id and the encoded arguments."
+  },
+  {
+    "title": "Simulate, prepare, sign, submit",
+    "file": "src/services/stellar/stellarService.ts",
+    "pattern": "invoke: async",
+    "description": "`invoke` simulates, prepares, asks Freighter to sign, submits and polls until final."
+  },
+  {
+    "title": "Contract error mapping",
+    "file": "src/services/stellar/contractErrors.ts",
+    "pattern": "export const describeContractError",
+    "description": "Contract error codes are mapped to readable messages shown in the UI."
+  },
+  {
+    "title": "Activity record",
+    "file": "src/features/transactions/activityStore.ts",
+    "pattern": "export const useActivityStore",
+    "description": "Every claim is recorded in the activity store so the user can follow its status."
+  },
+  {
+    "title": "Folder API adapter",
+    "file": "src/services/folders/folderApi.ts",
+    "pattern": "export const folderApi",
+    "description": "After the claim confirms, the folder is read back through the indexer API adapter."
+  }
+]
