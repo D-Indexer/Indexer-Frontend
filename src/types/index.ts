@@ -66,11 +66,8 @@ export interface PortfolioLink {
   label: string
 }
 
-/** Portfolio document uploaded to IPFS; its CID is what `mint_portfolio` / `update_portfolio` anchor. */
-export interface PortfolioContent {
-  schema_version: 1
-  folder: string
-  template_id: number
+/** The translatable part of a portfolio document, in one language. */
+export interface PortfolioVariant {
   name: string
   headline: string
   bio: string
@@ -80,6 +77,17 @@ export interface PortfolioContent {
   link_meta?: PortfolioLink[]
   /** Free-text content for template-specific fields (e.g. `projects`, `case_studies`). */
   sections: Record<string, string>
+}
+
+/** Portfolio document uploaded to IPFS; its CID is what `mint_portfolio` / `update_portfolio` anchor. */
+export interface PortfolioContent extends PortfolioVariant {
+  schema_version: 1
+  folder: string
+  template_id: number
+  /** BCP 47 tag of the top-level (default) variant. Absent on legacy single-language documents. */
+  default_locale?: string
+  /** Additional language variants keyed by BCP 47 tag; never contains `default_locale`. */
+  locales?: Record<string, PortfolioVariant>
   /** `markdown`: bio and sections use the restricted Markdown subset. Absent on older documents (plain text). */
   content_format?: 'markdown'
   updated_at: string

@@ -56,20 +56,37 @@ const invalidShape = (what: string): never => {
   throw new IpfsError(`The document is not a valid ${what}.`, 'invalid_shape')
 }
 
+/** BCP 47 language tag (RFC 5646): language[-script][-region][-variant]*[-extension]*. */
+const BCP47_TAG = /^[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|\d{3}))?(-([a-z0-9]{5,8}|\d[a-z0-9]{3}))*$/i
+
+/** True when `tag` is a well-formed BCP 47 language tag (e.g. `en`, `pt-BR`, `zh-Hant-TW`). */
+export const isBcp47Tag = (tag: unknown): tag is string => typeof tag === 'string' && BCP47_TAG.test(tag)
+
+const isVariant = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value.name === 'string' &&
+  typeof value.headline === 'string' &&
+  typeof value.bio === 'string' &&
+  isStringArray(value.skills) &&
+  isStringArray(value.links) &&
+  isStringRecord(value.sections)
+
 /** Structural guard for a portfolio document pinned to IPFS. */
 export const isPortfolioContent = (value: unknown): value is PortfolioContent => {
   if (!isRecord(value)) return false
+  if (!isVariant(value)) return false
+  if (value.default_locale !== undefined && !isBcp47Tag(value.default_locale)) return false
+  if (value.locales !== undefined) {
+    if (!isRecord(value.locales)) return false
+    for (const [tag, variant] of Object.entries(value.locales)) {
+      if (!isBcp47Tag(tag) || !isVariant(variant)) return false
+    }
+  }
   return (
     value.schema_version === 1 &&
     typeof value.folder === 'string' &&
     typeof value.template_id === 'number' &&
     Number.isInteger(value.template_id) &&
-    typeof value.name === 'string' &&
-    typeof value.headline === 'string' &&
-    typeof value.bio === 'string' &&
-    isStringArray(value.skills) &&
-    isStringArray(value.links) &&
-    isStringRecord(value.sections) &&
     typeof value.updated_at === 'string'
   )
 }
