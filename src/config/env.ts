@@ -32,6 +32,10 @@ export interface AppConfig {
   sorobanRpcUrls: string[]
   stellarNetwork: StellarNetwork
   sponsorEnabled: boolean
+  /** URL of the signed incident status feed. Empty disables the incident banner. */
+  statusFeedUrl: string
+  /** Ed25519 public key (hex or base64) the status feed signature is verified against. */
+  statusFeedPublicKey: string
 }
 
 export interface EnvIssue {
@@ -190,6 +194,24 @@ export const envSchema: EnvVarSchema[] = [
     validation: '`true` enables it',
     parse: (value) => ({ value: value === 'true' }),
   },
+  {
+    name: 'VITE_STATUS_FEED_URL',
+    key: 'statusFeedUrl',
+    description:
+      'Signed incident status feed polled on load and periodically. Empty disables the incident banner.',
+    example: '',
+    validation: 'http(s) URL',
+    parse: (value) => (value ? parseHttpUrl(value) : { value: '' }),
+  },
+  {
+    name: 'VITE_STATUS_FEED_PUBLIC_KEY',
+    key: 'statusFeedPublicKey',
+    description:
+      'Ed25519 public key (hex or base64) used to verify the status feed signature. Unsigned or invalid feeds are ignored.',
+    example: '',
+    validation: '32-byte ed25519 public key (hex or base64)',
+    parse: (value) => ({ value }),
+  },
 ]
 /** `AppConfig` key → `VITE_*` variable name, derived from `envSchema`. */
 export const envVarNames = Object.fromEntries(
@@ -297,6 +319,8 @@ export const envVarNames = Object.fromEntries(
       sorobanRpcUrls,
       stellarNetwork: 'testnet',
       sponsorEnabled,
+      statusFeedUrl: read(raw, 'VITE_STATUS_FEED_URL'),
+      statusFeedPublicKey: read(raw, 'VITE_STATUS_FEED_PUBLIC_KEY'),
     },
     errors,
   }
