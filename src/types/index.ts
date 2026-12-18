@@ -82,7 +82,17 @@ export interface PortfolioContent {
   sections: Record<string, string>
   /** `markdown`: bio and sections use the restricted Markdown subset. Absent on older documents (plain text). */
   content_format?: 'markdown'
+  /** W3C Verifiable Credentials / Open Badges 3.0 pinned to IPFS, referenced by CID. */
+  credentials?: PortfolioCredentialRef[]
   updated_at: string
+}
+
+/** A credential pinned to IPFS; the public page verifies it in a web worker. */
+export interface PortfolioCredentialRef {
+  /** CID of the pinned credential document (JWT-VC or JSON-LD). */
+  cid: string
+  /** Optional issuer-supplied label, sanitised before display. */
+  label?: string
 }
 
 export interface ApiError {
