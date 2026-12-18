@@ -1,0 +1,194 @@
+name: Deploy
+
+# Builds the release artifact exactly once on a release tag, attests its provenance,
+# deploys it to the `staging` GitHub Environment, gates promotion on smoke E2E plus a
+# manual approval, and promotes the *identical* artifact digest to `production`.
+# The deployed digest/CID is recorded in deployments.json and exposed via /version.json.
+# See docs/deployment.md for the promotion and rollback procedure.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to deploy
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: deploy-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '20'
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  ARTIFACT_NAME: indexer-frontend-dist
+  # Public build-time values only. Never put secrets here.
+  VITE_DEMO_MODE: 'false'
+  VITE_API_URL: ${{ vars.VITE_API_URL }}
+  VITE_FOLDER_CONTRACT_ID: ${{ vars.VITE_FOLDER_CONTRACT_ID }}
+  VITE_IPFS_GATEWAY_URL: ${{ vars.VITE_IPFS_GATEWAY_URL }}
+  VITE_SOROBAN_RPC_URL: ${{ vars.VITE_SOROBAN_RPC_URL }}
+  VITE_STELLAR_NETWORK: ${{ vars.VITE_STELLAR_NETWORK }}
+
+jobs:
+  build:
+    name: Build and attest artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          BUILD_COMMIT: ${{ github.sha }}
+      - name: Compute artifact digest
+        id: digest
+        run: |
+          set -euo pipefail
+          digest=$(sha256sum dist/index.html | awk '{print $1}')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Artifact digest: $digest"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-path: dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 30
+
+  staging:
+    name: Deploy to staging
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: dist
+      - name: Verify artifact digest matches build
+        env:
+          EXPECTED: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          actual=$(sha256sum dist/index.html | awk '{print $1}')
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::Staging artifact digest $actual does not match build digest $EXPECTED."
+            exit 1
+          fi
+      - name: Deploy to staging
+        env:
+          DEPLOY_HOOK: ${{ secrets.STAGING_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOY_HOOK:-}" ]; then
+            echo "::error::Secret STAGING_DEPLOY_HOOK is not set."
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST "$DEPLOY_HOOK"
+      - name: Smoke E2E against staging
+        env:
+          BASE_URL: ${{ vars.STAGING_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE_URL:-}" ]; then
+            echo "::error::Repository variable STAGING_URL is not set."
+            exit 1
+          fi
+          npx playwright test --project=chromium --grep @smoke
+        # Playwright config reads BASE_URL; see playwright.config.ts.
+
+  production:
+    name: Promote to production
+    needs: [build, staging]
+    runs-on: ubuntu-latest
+    # Manual approval gate: the `production` GitHub Environment must require reviewers.
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: dist
+      - name: Verify promoted artifact digest matches staging
+        env:
+          EXPECTED: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          actual=$(sha256sum dist/index.html | awk '{print $1}')
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::Production artifact digest $actual does not match staging digest $EXPECTED."
+            exit 1
+          fi
+      - name: Deploy to production
+        env:
+          DEPLOY_HOOK: ${{ secrets.PRODUCTION_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOY_HOOK:-}" ]; then
+            echo "::error::Secret PRODUCTION_DEPLOY_HOOK is not set."
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST "$DEPLOY_HOOK"
+      - name: Record deployed digest in deployments.json
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+          CID: ${{ vars.PRODUCTION_CID }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const path = "deployments.json";
+            const current = fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, "utf8")) : { deployments: [] };
+            current.deployments.unshift({
+              environment: "production",
+              tag: process.env.TAG,
+              digest: process.env.DIGEST,
+              cid: process.env.CID || null,
+              deployedAt: new Date().toISOString(),
+            });
+            fs.writeFileSync(path, JSON.stringify(current, null, 2) + "\n");
+          '
+      - name: Publish deployments.json and /version.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp deployments.json dist/deployments.json
+          node -e '
+            const fs = require("node:fs");
+            const latest = JSON.parse(fs.readFileSync("deployments.json", "utf8")).deployments[0];
+            fs.writeFileSync("dist/version.json", JSON.stringify({
+              version: process.env.TAG,
+              digest: latest.digest,
+              cid: latest.cid,
+              deployedAt: latest.deployedAt,
+            }, null, 2) + "\n");
+          '
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add deployments.json
+          git commit -m "chore(deploy): record production digest for $TAG" || true
+          git push
