@@ -1,4 +1,5 @@
 import { rpc } from '@stellar/stellar-sdk'
+import { injectFault } from '@/services/faults/faults'
 
 /** Minimal surface of `rpc.Server` the pool needs; keeps the pool unit-testable. */
 export interface RpcProvider {
@@ -108,6 +109,7 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
   }
 
   const read = async <T>(call: (server: RpcProvider) => Promise<T>): Promise<T> => {
+    if (import.meta.env.DEV) await injectFault('rpc')
     await probe()
     let lastError: unknown
     for (const provider of ordered()) {
@@ -134,6 +136,7 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
    * same transaction twice. The caller surfaces the error and decides whether to try again.
    */
   const send = async <T>(call: (server: RpcProvider) => Promise<T>): Promise<T> => {
+    if (import.meta.env.DEV) await injectFault('rpc')
     await probe()
     const [provider] = ordered()
     const startedAt = now()
