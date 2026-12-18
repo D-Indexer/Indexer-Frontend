@@ -1,4 +1,5 @@
 import { env } from '@/config/env'
+import { currentTraceId } from '@/services/observability/tracing'
 import { isTestnetPassphrase } from '@/services/stellar/network'
 import { useWalletStore } from '@/store'
 import { getServiceEvents } from './eventLog'
