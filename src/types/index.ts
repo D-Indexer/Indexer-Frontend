@@ -84,7 +84,18 @@ export interface PortfolioContent {
   content_format?: 'markdown'
   /** W3C Verifiable Credentials / Open Badges 3.0 pinned to IPFS, referenced by CID. */
   credentials?: PortfolioCredentialRef[]
+  /** Self-expiring availability (open to work / freelance); hidden once `until` has passed. */
+  availability?: PortfolioAvailability
   updated_at: string
+}
+
+export type AvailabilityStatus = 'open_to_work' | 'freelance' | 'not_available'
+
+/** Availability window; `until` is an ISO date (YYYY-MM-DD) at most 6 months ahead of the ledger time. */
+export interface PortfolioAvailability {
+  status: AvailabilityStatus
+  until: string
+  note?: string
 }
 
 /** A credential pinned to IPFS; the public page verifies it in a web worker. */
