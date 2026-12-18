@@ -41,8 +41,8 @@ The host page needs:
 - `script-src` allowing the host serving `folder-verify.js`.
 - `connect-src` allowing the Indexer-Backend URL, the Soroban RPC URL and the IPFS gateway URL.
 
-No inline scripts, `unsafe-eval`, images or fonts are used. (The widget injects one `<style>` element inside its shadow
-root; if your CSP restricts `style-src`, allow `'unsafe-inline'` for it or use constructable stylesheets in a follow-up.)
+No inline scripts, `unsafe-eval`, images or fonts are used. The widget's styles are applied through a constructable
+stylesheet adopted on its shadow root, so `style-src` does not need `'unsafe-inline'`.
 
 ## Demo
 

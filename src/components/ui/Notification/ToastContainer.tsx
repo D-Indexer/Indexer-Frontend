@@ -85,9 +85,6 @@ const ToastCard = ({ item }: { item: NotificationItem }) => {
   return (
     <div
       className={`toast-item p-4 rounded-lg border shadow-lg flex items-start justify-between gap-3 transition-opacity duration-200 ${typeStyles}`}
-      style={{
-        transitionDuration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? '0ms' : '200ms',
-      }}
     >
       <div className="toast-item__content flex-1 text-sm">
         <p className="font-medium">{item.message}</p>
