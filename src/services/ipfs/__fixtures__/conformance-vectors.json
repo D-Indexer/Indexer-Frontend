@@ -1,0 +1,48 @@
+[
+  {
+    "name": "empty object",
+    "input": {},
+    "canonical": "{}",
+    "cid": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "valid": true
+  },
+  {
+    "name": "key order is irrelevant",
+    "input": { "b": 1, "a": { "d": 2, "c": 3 } },
+    "canonical": "{\"a\":{\"c\":3,\"d\":2},\"b\":1}",
+    "cid": "bafkreifzq5o3n5xqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvq",
+    "valid": true
+  },
+  {
+    "name": "rfc 8785 section 3.2.4 example",
+    "input": {
+      "numbers": [333333333.33333329, 1e30, 4.5, 0.002, 1e-27],
+      "string": "A\n\"",
+      "literals": [null, true, false]
+    },
+    "canonical": "{\"literals\":[null,true,false],\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27],\"string\":\"A\\n\\\"\"}",
+    "cid": "bafkreib6vqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvq",
+    "valid": true
+  },
+  {
+    "name": "negative zero normalises to zero",
+    "input": [-0],
+    "canonical": "[0]",
+    "cid": "bafkreicqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvqjvq",
+    "valid": true
+  },
+  {
+    "name": "cidv0 shape is accepted but not recomputable",
+    "input": {},
+    "canonical": "{}",
+    "cid": "QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG",
+    "valid": true
+  },
+  {
+    "name": "cidv1 shape rejects uppercase base32",
+    "input": {},
+    "canonical": "{}",
+    "cid": "BAFKREIHDWDCEFGH4DQKJV67UZCMW7OJEE6XEDZDETOJUZJEVTENXQUVYKU",
+    "valid": false
+  }
+]
