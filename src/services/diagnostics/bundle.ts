@@ -1,4 +1,5 @@
 import { env } from '@/config/env'
+import { httpCache } from '@/services/http/client'
 import { isTestnetPassphrase } from '@/services/stellar/network'
 import { useWalletStore } from '@/store'
 import { getServiceEvents } from './eventLog'
@@ -31,6 +32,7 @@ export interface DiagnosticsBundle {
   wallet: Record<string, unknown>
   network: Record<string, unknown>
   error: Record<string, unknown> | null
+  httpCache: Record<string, unknown>
   events: unknown[]
 }
 
@@ -41,6 +43,13 @@ export interface DiagnosticsContext {
 }
 
 const appVersion = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? '0.1.0'
+
+/** Backend read cache counters plus the hit ratio, for the debug panel. */
+const httpCacheSummary = () => {
+  const metrics = httpCache.metrics()
+  const total = metrics.hits + metrics.misses
+  return { ...metrics, hitRatio: total === 0 ? 0 : metrics.hits / total }
+}
 
 /** Builds the redacted JSON summary copied by the "Copy diagnostics" action. */
 export const buildDiagnostics = (context: DiagnosticsContext): DiagnosticsBundle => {
@@ -84,6 +93,7 @@ export const buildDiagnostics = (context: DiagnosticsContext): DiagnosticsBundle
           requestId: context.error.requestId ?? null,
         }
       : { source: context.source },
+    httpCache: httpCacheSummary(),
     events: getServiceEvents(),
   }
 

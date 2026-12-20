@@ -12,7 +12,16 @@ import {
 } from '@stellar/stellar-sdk'
 import { env } from '@/config/env'
 import { describeContractError, extractContractErrorCode, getContractErrorCodeString } from './contractErrors'
+import { decodeFeeReceipt, type FeeReceipt } from './feeReceipt'
 import { getNetworkPassphrase } from './network'
+import {
+  MAX_LEDGER_ENTRIES,
+  cidFromContractData,
+  comparePortfolioCids,
+  ownerFromLedgerKey,
+  portfolioLedgerKey,
+  type PortfolioVerification,
+} from './portfolioLedgerKeys'
 import { WalletError } from './freighterWallet'
 
 /** Stages reported while a write is in flight, so the UI can say what is happening. */
@@ -30,6 +39,8 @@ export interface TxResult {
   hash: string
   ledger: number
   events?: FolderEvent[]
+  /** Estimated-vs-actual fee receipt decoded from the confirmed transaction. */
+  fee?: FeeReceipt
 }
 export interface PreparedTransactionDetails { xdr: string; hash: string; method: FolderWrite['method'] }
 
@@ -200,7 +211,8 @@ export const stellarService = {
     const final = await getPool().poll(sent.hash, { attempts: 30, sleepStrategy: rpc.BasicSleepStrategy })
     if (final.status === rpc.Api.GetTransactionStatus.SUCCESS) {
       invalidateOwner(owner)
-      return { hash: sent.hash, ledger: final.ledger }
+      const fee = decodeFeeReceipt(final as unknown as Parameters<typeof decodeFeeReceipt>[0]) ?? undefined
+      return { hash: sent.hash, ledger: final.ledger, fee }
     }
     if (final.status === rpc.Api.GetTransactionStatus.FAILED) {
       const code = findContractErrorCode(final.diagnosticEventsXdr ?? [])
@@ -256,6 +268,30 @@ export const stellarService = {
       if (error instanceof TransactionError && error.options.contractErrorCode === 5) return null
       throw error
     }
+  },
+
+  /**
+   * Batch-verifies a page of explore cards with a single `getLedgerEntries` call.
+   * Keys are derived by the same helper the direct-state reads use, and the call runs at
+   * low RPC priority (after render) so it never competes with user-initiated reads.
+   */
+  verifyPortfolioBatch: async (
+    items: { owner: string; ipfsCid?: string }[],
+  ): Promise<PortfolioVerification[]> => {
+    if (items.length === 0) return []
+    const page = items.slice(0, MAX_LEDGER_ENTRIES)
+    const keys = page.map((item) => portfolioLedgerKey(env.folderContractId, item.owner))
+    const response = await getPool().read((server) => {
+      if (!server.getLedgerEntries) throw new Error('RPC provider does not support getLedgerEntries')
+      return server.getLedgerEntries(...keys)
+    })
+    const entries = (response as { entries?: { key: xdr.LedgerKey; val: xdr.LedgerEntryData }[] }).entries ?? []
+    const byOwner = new Map<string, string | null>()
+    for (const entry of entries) {
+      const owner = ownerFromLedgerKey(entry.key)
+      if (owner) byOwner.set(owner, cidFromContractData(entry.val))
+    }
+    return comparePortfolioCids(page, byOwner)
   },
 
   /** Cache hit/miss counters for diagnostics. */
