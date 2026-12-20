@@ -12,6 +12,7 @@ import {
 } from '@stellar/stellar-sdk'
 import { env } from '@/config/env'
 import { describeContractError, extractContractErrorCode, getContractErrorCodeString } from './contractErrors'
+import { decodeFeeReceipt, type FeeReceipt } from './feeReceipt'
 import { getNetworkPassphrase } from './network'
 import { WalletError } from './freighterWallet'
 
@@ -30,6 +31,8 @@ export interface TxResult {
   hash: string
   ledger: number
   events?: FolderEvent[]
+  /** Estimated-vs-actual fee receipt decoded from the confirmed transaction. */
+  fee?: FeeReceipt
 }
 export interface PreparedTransactionDetails { xdr: string; hash: string; method: FolderWrite['method'] }
 
@@ -200,7 +203,8 @@ export const stellarService = {
     const final = await getPool().poll(sent.hash, { attempts: 30, sleepStrategy: rpc.BasicSleepStrategy })
     if (final.status === rpc.Api.GetTransactionStatus.SUCCESS) {
       invalidateOwner(owner)
-      return { hash: sent.hash, ledger: final.ledger }
+      const fee = decodeFeeReceipt(final as unknown as Parameters<typeof decodeFeeReceipt>[0]) ?? undefined
+      return { hash: sent.hash, ledger: final.ledger, fee }
     }
     if (final.status === rpc.Api.GetTransactionStatus.FAILED) {
       const code = findContractErrorCode(final.diagnosticEventsXdr ?? [])

@@ -11,6 +11,7 @@ export { contractErrorCode, describeContractError, extractContractErrorCode } fr
 export { freighterWallet, WalletError } from './stellar/freighterWallet'
 export { contractIdenticon, IDENTICON_GRID, type ContractIdenticon } from './stellar/contractIdenticon'
 export { explorerLinks, getNetworkPassphrase, isTestnetPassphrase, shortenKey } from './stellar/network'
+export { decodeFeeReceipt, formatStroops, type FeePayerKind, type FeeReceipt } from './stellar/feeReceipt'
 export { stellarService } from './stellar/stellarService'
 export { createReadCache, type ReadCache, type ReadCacheMetrics } from './stellar/readCache'
 export { templateApi } from './templates/templateApi'
