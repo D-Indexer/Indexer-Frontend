@@ -2,7 +2,7 @@ export { ServicesProvider, useServices, defaultServices } from './context/Servic
 export type { ServicesRegistry } from './context/ServicesContext'
 export { folderData } from './data/folderData'
 export { folderApi } from './folders/folderApi'
-export { apiClient } from './http/client'
+export { apiClient, createHttpCache, httpCache, type HttpCacheMetrics } from './http/client'
 export { isNotFound, toApiError } from './http/errors'
 export { cidFromIpfsUri, computeRawCidV1, isValidContractCid, verifyRawCidV1 } from './ipfs/cid'
 export { IpfsError, ipfsService, serializePortfolioContent } from './ipfs/ipfsService'
