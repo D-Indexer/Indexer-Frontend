@@ -95,6 +95,9 @@ export const fromJsonResume = (doc: unknown, template: TemplateWithMetadata | nu
   }
 }
 
+/** True when the document looks like a JSON Resume (has a `basics` object). */
+export const isJsonResumeDocument = (doc: unknown): boolean => isRecord(doc) && isRecord(doc.basics)
+
 /** Parses and minimally validates a JSON Resume document for the import preview. */
 export const parseJsonResume = (textDocument: string): unknown => {
   let doc: unknown
@@ -123,4 +126,23 @@ export const parseJsonResume = (textDocument: string): unknown => {
   }
 
   return doc
+}
+
+/** Validates a shared portfolio document (JSON Resume or portfolio content) and returns its text. */
+export const parseSharedImport = (textDocument: string): string => {
+  let doc: unknown
+  try {
+    doc = JSON.parse(textDocument)
+  } catch {
+    throw new Error('The shared file is not valid JSON. Check for missing quotes, commas, or brackets.')
+  }
+  if (!isRecord(doc)) throw new Error('The shared file must contain a JSON object at its root.')
+  if (isJsonResumeDocument(doc)) {
+    parseJsonResume(textDocument)
+    return textDocument
+  }
+  if (typeof doc.name !== 'string' || typeof doc.bio !== 'string') {
+    throw new Error('The shared file is neither a JSON Resume (basics) nor a portfolio document (name, bio).')
+  }
+  return textDocument
 }
