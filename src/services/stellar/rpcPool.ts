@@ -7,6 +7,7 @@ export interface RpcProvider {
   sendTransaction: (tx: unknown) => Promise<unknown>
   getTransaction: (hash: string) => Promise<unknown>
   getLatestLedger: () => Promise<{ sequence: number }>
+  getLedgerEntries?: (...keys: unknown[]) => Promise<{ entries: unknown[] }>
 }
 
 export interface RpcPoolOptions {
