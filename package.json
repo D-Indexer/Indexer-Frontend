@@ -45,6 +45,7 @@
     "axe-core": "^4.14.0",
     "eslint": "^8.55.0",
     "eslint-plugin-jsdoc": "^46.9.0",
+    "fast-check": "^3.23.2",
     "jsdom": "^26.1.0",
     "lint-staged": "^15.2.0",
     "prettier": "^3.2.0",

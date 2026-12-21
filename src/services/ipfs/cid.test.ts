@@ -1,6 +1,20 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { knownTemplateMetadata } from '@/data/knownTemplateMetadata'
 import { cidFromIpfsUri, computeRawCidV1, isRawCidV1, isValidContractCid } from './cid'
+
+const FC_SEED = 383
+const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567'
+
+/** CIDv0 shaped values: `Qm` + 44 base58 characters. */
+const cidV0 = fc
+  .array(fc.constantFrom(...BASE58), { minLength: 44, maxLength: 44 })
+  .map((chars) => `Qm${chars.join('')}`)
+/** CIDv1 shaped values: `ba` + 44 to 126 lowercase base32 characters. */
+const cidV1 = fc
+  .array(fc.constantFrom(...BASE32), { minLength: 44, maxLength: 126 })
+  .map((chars) => `ba${chars.join('')}`)
 
 describe('isValidContractCid (mirrors Indexer-Contract validation.rs)', () => {
   it.each([
@@ -97,5 +111,37 @@ describe('toDnsSafeCid', () => {
   it('leaves CIDv1 unchanged', () => {
     const cid = 'bafkreibm6jg3ux5qumhcn2b3flc3tyu6dmlb4xa7u5bf44yegnrjhc4yeq'
     expect(toDnsSafeCid(cid)).toBe(cid)
+  })
+})
+
+describe('CID properties (fast-check, #383)', () => {
+  it('parses a formatted CID back to itself (ipfs:// URI round-trip)', () => {
+    fc.assert(
+      fc.property(fc.oneof(cidV0, cidV1), fc.constantFrom('', '/', '/a/b.json', '?q=1', '#frag'), (cid, suffix) => {
+        expect(isValidContractCid(cid)).toBe(true)
+        expect(cidFromIpfsUri(`ipfs://${cid}${suffix}`)).toBe(cid)
+      }),
+      { seed: FC_SEED },
+    )
+  })
+
+  it('never throws on arbitrary strings', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: 'binary' }), (text) => {
+        expect(typeof isValidContractCid(text)).toBe('boolean')
+        expect(() => cidFromIpfsUri(`ipfs://${text}`)).not.toThrow()
+        expect(() => isRawCidV1(text)).not.toThrow()
+      }),
+      { seed: FC_SEED },
+    )
+  })
+
+  it('only accepts strings whose ipfs:// form round-trips', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: 'binary' }), (text) => {
+        if (isValidContractCid(text)) expect(cidFromIpfsUri(`ipfs://${text}`)).toBe(text)
+      }),
+      { seed: FC_SEED },
+    )
   })
 })
