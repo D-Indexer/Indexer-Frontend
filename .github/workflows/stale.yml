@@ -1,0 +1,36 @@
+name: Stale
+
+# Stale handling for pull requests only. Issues are never marked or closed here.
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/stale@5bef64f19d7facfb25b37b414482c7164d639639 # v9.1.0
+        with:
+          days-before-stale: 21
+          days-before-close: 7
+          stale-pr-label: stale
+          stale-pr-message: >
+            This pull request has had no activity for 21 days and is marked stale.
+            It will be closed in 7 days unless there is new activity.
+          close-pr-message: >
+            Closing this pull request due to inactivity. Reopen or open a new one if
+            you would like to continue the work.
+          exempt-pr-labels: 'priority: critical,priority: high,priority: medium,priority: low'
+          # Issues are never touched by this workflow.
+          days-before-issue-stale: -1
+          days-before-issue-close: -1
+          remove-stale-when-updated: true
