@@ -1,23 +1,17 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useReducer, useRef } from 'react'
 import { freighterWallet, toApiError } from '@/services'
-import { stellarService, TransactionError, type FolderWrite, type TxResult, type TxStage } from '@/services/stellar/stellarService'
+import { stellarService, TransactionError, type FolderWrite, type TxResult } from '@/services/stellar/stellarService'
 import { useWalletStore } from '@/store'
+import { useActivityStore } from '../activityStore'
+import { emit } from '../events'
+import { initialTxState, isBusyStage, transitionTx } from '../txMachine'
 
-export type FlowStage = 'idle' | 'uploading' | TxStage | 'done' | 'failed' | 'conflict'
+export type { ContractTxState, FlowStage } from '../txMachine'
 
-export interface ContractTxState {
-  /** On-chain CID that replaced the editor's base while it was open; set when `stage` is 'conflict'. */
-  conflict: string | null
-  error: string | null
-  /** Hash of a submitted transaction, also set when it failed or is still pending. */
-  hash: string | null
-  /** Contract method being called, shown with the contract identity before signing. */
-  method: string | null
-  stage: FlowStage
-  prepared: PreparedTransactionDetails | null
+export interface RunOptions {
+  /** CID the editor was opened from; the run stops with a `conflict` stage if the on-chain CID moved on. */
+  baseCid?: string
 }
-
-const initialState: ContractTxState = { error: null, hash: null, stage: 'idle', prepared: null }
 
 /** Maps a confirmed contract write to its typed domain event. */
 const emitConfirmedWrite = (owner: string, write: FolderWrite, result: TxResult) => {
@@ -37,13 +31,13 @@ const emitConfirmedWrite = (owner: string, write: FolderWrite, result: TxResult)
 
 /**
  * Runs one Folder contract write with Freighter as signer. `prepare` can do async work first
- * (e.g. the IPFS upload) and returns the write to send.
+ * (e.g. the IPFS upload) and returns the write to send. Stage changes go through the pure
+ * transition table in `txMachine.ts`; this hook only sends it events.
  * Serializes writes per owner across browser tabs using the Web Locks API (`navigator.locks`).
  */
 export const useContractTx = () => {
-  const [state, setState] = useState<ContractTxState>(initialState)
+  const [state, dispatch] = useReducer(transitionTx, initialTxState)
   const running = useRef(false)
-  const { freighterWallet, stellarService } = useServices()
   const addActivity = useActivityStore((s) => s.addActivity)
   const updateActivity = useActivityStore((s) => s.updateActivity)
 
@@ -52,56 +46,64 @@ export const useContractTx = () => {
       prepare: (setUploading: () => void) => Promise<FolderWrite>,
       options: RunOptions = {},
     ): Promise<TxResult | null> => {
-    if (running.current) return null
-    running.current = true
-    const initialWallet = useWalletStore.getState()
-    const controller = new AbortController()
-    const unsubscribe = useWalletStore.subscribe((current) => {
-      if (current.address !== initialWallet.address || current.networkPassphrase !== initialWallet.networkPassphrase) controller.abort()
-    })
-    setState({ ...initialState, stage: 'preparing' })
-    try {
-      if (options.baseCid) {
-        const current = await stellarService.getOnChainPortfolio(owner)
-        if (current && current.ipfsCid !== options.baseCid) {
-          setState({ ...initialState, conflict: current.ipfsCid, stage: 'conflict' })
-          return null
-        }
-      }
-      const write = await prepare(() => setState((current) => ({ ...current, stage: 'uploading' })))
-      activityId = addActivity({
-        address: owner,
-        method: write.method,
-        status: 'pending',
-        hash: null,
+    const execute = async (): Promise<TxResult | null> => {
+      const initialWallet = useWalletStore.getState()
+      const controller = new AbortController()
+      const unsubscribe = useWalletStore.subscribe((current) => {
+        if (current.address !== initialWallet.address || current.networkPassphrase !== initialWallet.networkPassphrase) controller.abort()
       })
+      let activityId: string | null = null
+      dispatch({ type: 'START' })
+      try {
+        if (options.baseCid) {
+          const current = await stellarService.getOnChainPortfolio(owner)
+          if (current && current.ipfsCid !== options.baseCid) {
+            dispatch({ type: 'CONFLICT', onChainCid: current.ipfsCid })
+            return null
+          }
+        }
+        const write = await prepare(() => dispatch({ type: 'STAGE', stage: 'uploading' }))
+        activityId = addActivity({
+          address: owner,
+          method: write.method,
+          status: 'pending',
+          hash: null,
+        })
 
-      const result = await stellarService.invoke(owner, write, freighterWallet.signTransaction, (stage) =>
-        setState((current) => ({ ...current, stage })),
-        controller.signal,
-      )
-      setState({ error: null, hash: result.hash, stage: 'done' })
-      emitConfirmedWrite(owner, write, result)
-      return result
-    } catch (error) {
-      const hash = error instanceof TransactionError ? (error.options.hash ?? null) : null
-      const message = toApiError(error).message
-      setState({ error: message, hash, stage: 'failed' })
-      if (activityId) {
-        updateActivity(activityId, owner, { status: 'failed', hash, error: message })
+        const result = await stellarService.invoke(owner, write, freighterWallet.signTransaction, (stage) => dispatch({ type: 'STAGE', stage }), controller.signal)
+        dispatch({ type: 'SUCCESS', hash: result.hash })
+        emitConfirmedWrite(owner, write, result)
+        return result
+      } catch (error) {
+        const hash = error instanceof TransactionError ? (error.options.hash ?? null) : null
+        const message = toApiError(error).message
+        dispatch({ type: 'FAIL', error: message, hash })
+        if (activityId) {
+          updateActivity(activityId, owner, { status: 'failed', hash, error: message })
+        }
+        return null
+      } finally {
+        unsubscribe()
       }
-      return null
-    } finally {
-      unsubscribe()
-      running.current = false
     }
 
-    // Fallback when Web Locks API is not available
-    return execute()
-  }, [])
+    if (running.current) return null
+    running.current = true
+    try {
+      const locks = navigator.locks
+      if (!locks) return await execute()
+      return await locks.request(`folder-write:${owner}`, { ifAvailable: true }, (lock) => {
+        if (lock) return execute()
+        dispatch({ type: 'START' })
+        dispatch({ type: 'FAIL', error: 'Another tab is already sending a transaction. Please wait for it to finish.', hash: null })
+        return null
+      })
+    } finally {
+      running.current = false
+    }
+  }, [addActivity, updateActivity])
 
-  const reset = useCallback(() => setState(initialState), [])
+  const reset = useCallback(() => dispatch({ type: 'RESET' }), [])
 
-  const busy = state.stage !== 'idle' && state.stage !== 'done' && state.stage !== 'failed' && state.stage !== 'conflict'
-  return { ...state, busy, reset, run }
+  return { ...state, busy: isBusyStage(state.stage), reset, run }
 }
