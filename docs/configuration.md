@@ -18,6 +18,7 @@ listing each problem instead of starting.
 | `VITE_IPFS_GATEWAY_URL` | No | `https://ipfs.io/ipfs` | http(s) URL | Gateway used to read portfolio and template JSON (`<gateway>/<cid>`). Use `http://localhost:8080/ipfs` with the backend's local Kubo node. |
 | `VITE_EXPLORER` | No | `stellar.expert` | `stellar.expert`, `stellarchain`, or `none` | Block explorer provider used to link to accounts, contracts, and transactions. Use `none` for local standalone networks to avoid broken links. |
 | `VITE_DEMO_MODE` | No | `false` | `true` enables it | Serves bundled fixtures, shows a persistent "Demo data" banner and disables wallet transactions. |
+| `VITE_DEV_TOOLS` | No | `false` | `true` enables it | Mounts the developer contract playground at `/dev/contract`: read-only Folder view functions simulated against the RPC, with decoded results, errors, cost and latest ledger. Always on in development builds (`vite dev`); in production builds the route is absent unless this is `true`. |
 | `VITE_ERROR_REPORTING_DSN` | No | none | http(s) URL | Sentry-compatible DSN for opt-in error reporting. Empty disables it: the SDK is lazy-loaded only when set, so it adds nothing to the bundle. Events are scrubbed of Stellar addresses, folder names, CIDs and XDR before send and tagged with error catalog codes. |
 
 ## Runtime Configuration (`/config.json`)
