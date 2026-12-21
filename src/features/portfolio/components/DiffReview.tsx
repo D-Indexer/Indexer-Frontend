@@ -2,10 +2,10 @@ import { Button } from '@/components/ui'
 import { humanizeField } from '@/utils/format'
 import type { FieldChange } from '../utils/diffPortfolioContent'
 
-const label = (field: string) => (field.startsWith('sections.') ? humanizeField(field.slice('sections.'.length)) : humanizeField(field))
+export const changeLabel = (field: string) => (field.startsWith('sections.') ? humanizeField(field.slice('sections.'.length)) : humanizeField(field))
 const text = (value: string | string[]) => (Array.isArray(value) ? value.join(', ') : value)
 
-const Change = ({ change }: { change: FieldChange }) => {
+export const ChangeDetail = ({ change }: { change: FieldChange }) => {
   switch (change.kind) {
     case 'added':
       return <p>Added: <ins>{text(change.after)}</ins></p>
@@ -55,8 +55,8 @@ export const DiffReview = ({ changes, confirmLabel, onBack, onConfirm }: DiffRev
     <ul aria-label="Changes">
       {changes.map((change) => (
         <li key={change.field}>
-          <h3>{label(change.field)}</h3>
-          <Change change={change} />
+          <h3>{changeLabel(change.field)}</h3>
+          <ChangeDetail change={change} />
         </li>
       ))}
     </ul>
