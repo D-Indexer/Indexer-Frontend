@@ -1,26 +1,37 @@
 import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react'
-import { LoadingState } from '@/components/ui'
+import { ExternalLink, LoadingState, Markdown } from '@/components/ui'
 import type { PortfolioContent } from '@/types'
 import { humanizeField, sanitizeDisplayText } from '@/utils/format'
+import { GenericLayout } from './layouts/GenericLayout'
+import { getTemplateRenderer } from './registry'
 
 interface ViewProps {
   content: PortfolioContent
 }
 
+interface PortfolioViewProps {
+  content: PortfolioContent
+  templateId: number | null
+}
+
+interface TemplateErrorBoundaryProps {
+  children: ReactNode
+  fallbackContent: PortfolioContent
+}
+
 /** IPFS-sourced text, isolated from surrounding bidi context and stripped of invisible characters. */
 const Text = ({ value }: { value: string }) => <bdi>{sanitizeDisplayText(value)}</bdi>
 
-const Links = ({ links }: { links: string[] }) =>
-  links.length > 0 ? (
+const Links = ({ content }: ViewProps) =>
+  content.links.length > 0 ? (
     <ul className="portfolio__links" aria-label="Links">
-      {links.map((link) => (
+      {content.links.map((link) => (
         <li key={link}>
           <ExternalLink href={link}>{sanitizeDisplayText(link.replace(/^https?:\/\//, ''))}</ExternalLink>
         </li>
       ))}
     </ul>
   ) : null
-}
 
 const Skills = ({ label = 'Skills', skills }: { label?: string; skills: string[] }) =>
   skills.length > 0 ? (
@@ -123,6 +134,13 @@ const OperationsView = ({ content }: ViewProps) => (
   </article>
 )
 
+class TemplateErrorBoundary extends Component<TemplateErrorBoundaryProps, { hasError: boolean }> {
+  override state = { hasError: false }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true }
+  }
+
   override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('TemplateRenderer error, falling back to GenericLayout:', error, errorInfo)
   }
@@ -137,7 +155,7 @@ const OperationsView = ({ content }: ViewProps) => (
 
 /** Renders portfolio content using the lazy template registry, with fallback to generic layout. */
 export const PortfolioView = ({ content, templateId }: PortfolioViewProps) => {
-  const Renderer = getTemplateRenderer(templateId)
+  const Renderer = getTemplateRenderer({ templateId, templateVersion: content.template_version, schemaVersion: content.schema_version })
 
   return (
     <TemplateErrorBoundary fallbackContent={content}>

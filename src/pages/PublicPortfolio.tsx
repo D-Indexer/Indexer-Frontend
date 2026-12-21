@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useLoaderData, useParams } from 'react-router-dom'
 import { AsyncContent, Card, ExternalLink } from '@/components/ui'
 import {
+  describeTemplateRendering,
   DivergenceNotice,
   OwnerToolbar,
   PortfolioView,
@@ -44,7 +45,10 @@ export const PublicPortfolioPage = () => {
       >
         {(portfolio) => (
           <div className="public-portfolio">
-            <OwnerToolbar owner={portfolio.folder.owner} />
+            <OwnerToolbar
+              owner={portfolio.folder.owner}
+              rendering={portfolio.content ? describeTemplateRendering({ templateId: portfolio.templateId, templateVersion: portfolio.content.template_version, schemaVersion: portfolio.content.schema_version }) : null}
+            />
             <PublicActions
               folderName={folderName}
               proof={portfolio.cid ? { cid: portfolio.cid, owner: portfolio.folder.owner, verification: portfolio.verification } : undefined}

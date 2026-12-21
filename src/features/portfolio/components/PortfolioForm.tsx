@@ -6,6 +6,7 @@ import { useWalletGuard } from '@/features/wallet'
 import { useTemplates } from '@/hooks'
 import { folderData, ipfsService } from '@/services'
 import { computePortfolioCid } from '@/services/ipfs/ipfsService'
+import { latestTemplateVersion } from '@/features/public-portfolio'
 import type { Folder, Portfolio, PortfolioContent } from '@/types'
 import { humanizeField } from '@/utils/format'
 import { fromJsonResume, parseJsonResume, type JsonResumeMappedValues } from '../jsonResume'
@@ -138,20 +139,26 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
   const set = (key: Exclude<keyof FormValues, 'sections' | 'links'>) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [key]: event.target.value }))
 
-  const buildContent = (updatedAt: string): PortfolioContent => ({
-    schema_version: 1,
-    folder: folder.name,
-    template_id: Number(values.templateId),
-    name: values.name.trim(),
-    headline: values.headline.trim(),
-    bio: values.bio.trim(),
-    skills: parseDelimitedList(values.skills),
-    links: parseDelimitedList(values.links),
-    sections: Object.fromEntries(
-      sectionFields.map((field) => [field, (values.sections[field] ?? '').trim()]).filter(([, value]) => value),
-    ),
-    updated_at: updatedAt,
-  })
+  const buildContent = (updatedAt: string): PortfolioContent => {
+    const templateId = Number(values.templateId)
+    // Pin the renderer version this publish targets; unregistered (third-party) templates have none.
+    const templateVersion = latestTemplateVersion(templateId)
+    return {
+      schema_version: 1,
+      folder: folder.name,
+      template_id: templateId,
+      ...(templateVersion ? { template_version: templateVersion } : {}),
+      name: values.name.trim(),
+      headline: values.headline.trim(),
+      bio: values.bio.trim(),
+      skills: parseDelimitedList(values.skills),
+      links: parseDelimitedList(values.links),
+      sections: Object.fromEntries(
+        sectionFields.map((field) => [field, (values.sections[field] ?? '').trim()]).filter(([, value]) => value),
+      ),
+      updated_at: updatedAt,
+    }
+  }
 
   // Pristine relative to the published content: nothing to upload or pay for.
   const [pristine, setPristine] = useState(false)
