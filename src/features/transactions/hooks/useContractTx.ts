@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { freighterWallet, toApiError } from '@/services'
 import { stellarService, TransactionError, type FolderWrite, type TxResult, type TxStage } from '@/services/stellar/stellarService'
 import { useWalletStore } from '@/store'
+import type { AccountAddress } from '@/types/brands'
 
 export type FlowStage = 'idle' | 'uploading' | TxStage | 'done' | 'failed' | 'conflict'
 
@@ -48,7 +49,7 @@ export const useContractTx = () => {
   const updateActivity = useActivityStore((s) => s.updateActivity)
 
   const run = useCallback(async (
-      owner: string,
+      owner: AccountAddress,
       prepare: (setUploading: () => void) => Promise<FolderWrite>,
       options: RunOptions = {},
     ): Promise<TxResult | null> => {
