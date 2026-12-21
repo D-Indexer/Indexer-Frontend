@@ -43,7 +43,11 @@ export const PublicPortfolioPage = () => {
         empty={{ title: 'Folder not found', description: `No one has claimed ${folderName}, or the indexer has not seen it yet.` }}
       >
         {(portfolio) => (
-          <div className="public-portfolio">
+          <div
+            className="public-portfolio"
+            lang={portfolio.content?.lang}
+            dir={portfolio.content?.dir ?? 'ltr'}
+          >
             <OwnerToolbar owner={portfolio.folder.owner} />
             <PublicActions
               folderName={folderName}

@@ -82,6 +82,10 @@ export interface PortfolioContent {
   sections: Record<string, string>
   /** `markdown`: bio and sections use the restricted Markdown subset. Absent on older documents (plain text). */
   content_format?: 'markdown'
+  /** BCP 47 language tag of the document (e.g. `ar`, `he`, `en`). Absent on older documents. */
+  lang?: string
+  /** Base text direction of the document. Absent on older documents (treated as `ltr`). */
+  dir?: 'ltr' | 'rtl'
   updated_at: string
 }
 
