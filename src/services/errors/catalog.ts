@@ -277,6 +277,9 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
   },
 }
 
+/** Union of every error code in the catalog; unknown codes fail to compile. */
+export type TxErrorCode = keyof typeof ERROR_CATALOG
+
 export const getErrorByContractCode = (contractCode: number): ErrorDefinition | null => {
   const pad = String(contractCode).padStart(3, '0')
   return ERROR_CATALOG[`FOLDER-TX-${pad}`] ?? null
