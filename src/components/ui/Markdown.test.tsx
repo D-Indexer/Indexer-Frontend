@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Markdown, safeHref } from './Markdown'
 
-const ALLOWED_TAGS = new Set(['DIV', 'P', 'H3', 'H4', 'H5', 'H6', 'EM', 'STRONG', 'CODE', 'PRE', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'HR', 'BR', 'A', 'SPAN'])
+const ALLOWED_TAGS = new Set(['DIV', 'P', 'H3', 'H4', 'H5', 'H6', 'EM', 'STRONG', 'CODE', 'PRE', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'HR', 'BR', 'A', 'SPAN', 'BUTTON'])
 
 const dom = (source: string) => {
   const root = document.createElement('div')
@@ -50,7 +50,7 @@ describe('Markdown', () => {
       const root = dom(source)
       root.querySelectorAll('*').forEach((element) => {
         expect(ALLOWED_TAGS.has(element.tagName), `${element.tagName} from ${JSON.stringify(source)}`).toBe(true)
-        element.getAttributeNames().forEach((name) => expect(['class', 'href', 'target', 'rel']).toContain(name))
+        element.getAttributeNames().forEach((name) => expect(['class', 'href', 'target', 'rel', 'type', 'role']).toContain(name))
       })
       root.querySelectorAll('a').forEach((a) => expect(/^(https?:|mailto:)/.test(a.getAttribute('href') ?? '')).toBe(true))
     }

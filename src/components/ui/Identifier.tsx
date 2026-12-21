@@ -1,27 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { classNames } from '@/utils/classNames'
+import { copyToClipboard } from '@/utils/clipboard'
 
 /** `GABC…WXYZ` style middle truncation for addresses, contracts, CIDs and hashes. */
 export const truncateIdentifier = (value: string, visible = 4) =>
   value.length <= visible * 2 + 1 ? value : `${value.slice(0, visible)}…${value.slice(-visible)}`
-
-const copyToClipboard = async (value: string) => {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value)
-    return
-  }
-  if (typeof document === 'undefined') throw new Error('Clipboard unavailable')
-  const textarea = document.createElement('textarea')
-  textarea.value = value
-  textarea.setAttribute('readonly', '')
-  textarea.style.position = 'fixed'
-  textarea.style.opacity = '0'
-  document.body.appendChild(textarea)
-  textarea.select()
-  const copied = document.execCommand('copy')
-  document.body.removeChild(textarea)
-  if (!copied) throw new Error('Clipboard unavailable')
-}
 
 interface IdentifierProps {
   /** Full, untruncated identifier. */
