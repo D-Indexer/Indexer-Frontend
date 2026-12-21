@@ -8,11 +8,13 @@ import { folderData, ipfsService } from '@/services'
 import { computePortfolioCid } from '@/services/ipfs/ipfsService'
 import type { Folder, Portfolio, PortfolioContent } from '@/types'
 import { humanizeField } from '@/utils/format'
+import { orderSectionKeys } from '@/utils/sectionOrder'
 import { fromJsonResume, parseJsonResume, type JsonResumeMappedValues } from '../jsonResume'
 import { getInvalidUrls, isRequired, parseDelimitedList } from '@/utils/validation'
 import { createHistoryState, historyReducer } from '../history'
 import { buildPublishChecklist, hasPublishWarnings } from '../utils/publishChecklist'
 import { PublishChecklist } from './PublishChecklist'
+import { SectionOrderEditor } from './SectionOrderEditor'
 
 /** Fields every template shares; template-specific fields become free-text sections. */
 const CORE_FIELDS = new Set(['bio', 'skills'])
@@ -23,6 +25,8 @@ interface FormValues {
   links: PortfolioLink[]
   name: string
   sections: Record<string, string>
+  /** Empty until the owner reorders sections or a published order is loaded; empty means template default. */
+  sectionOrder: string[]
   skills: string[]
   templateId: string
 }
@@ -35,6 +39,7 @@ const emptyValues = (templateId: string): FormValues => ({
   links: [],
   name: '',
   sections: {},
+  sectionOrder: [],
   skills: [],
   templateId,
 })
@@ -45,6 +50,7 @@ const fromContent = (content: PortfolioContent, templateId: string): FormValues 
   links: getPortfolioLinks(content),
   name: content.name ?? '',
   sections: content.sections ?? {},
+  sectionOrder: content.section_order ?? [],
   skills: content.skills ?? [],
   templateId,
 })
@@ -137,24 +143,31 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
 
   const selectedTemplate = templates.data?.find((template) => String(template.id) === values.templateId)
   const sectionFields = (selectedTemplate?.metadata?.fields ?? []).filter((field) => !CORE_FIELDS.has(field))
+  const orderedSectionFields = orderSectionKeys(sectionFields, values.sectionOrder)
 
-  const set = (key: Exclude<keyof FormValues, 'sections' | 'links'>) => (event: { target: { value: string } }) =>
+  const set = (key: Exclude<keyof FormValues, 'sections' | 'sectionOrder' | 'links'>) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [key]: event.target.value }))
 
-  const buildContent = (updatedAt: string): PortfolioContent => ({
-    schema_version: 1,
-    folder: folder.name,
-    template_id: Number(values.templateId),
-    name: values.name.trim(),
-    headline: values.headline.trim(),
-    bio: values.bio.trim(),
-    skills: parseDelimitedList(values.skills),
-    links: parseDelimitedList(values.links),
-    sections: Object.fromEntries(
-      sectionFields.map((field) => [field, (values.sections[field] ?? '').trim()]).filter(([, value]) => value),
-    ),
-    updated_at: updatedAt,
-  })
+  const buildContent = (updatedAt: string): PortfolioContent => {
+    const sections = Object.fromEntries(
+      orderedSectionFields.map((field) => [field, (values.sections[field] ?? '').trim()]).filter(([, value]) => value),
+    )
+    // Persist the order only once the owner has one; empty sections are dropped from it, as they are from `sections`.
+    const sectionOrder = values.sectionOrder.length > 0 ? orderSectionKeys(Object.keys(sections), orderedSectionFields) : []
+    return {
+      schema_version: 1,
+      folder: folder.name,
+      template_id: Number(values.templateId),
+      name: values.name.trim(),
+      headline: values.headline.trim(),
+      bio: values.bio.trim(),
+      skills: parseDelimitedList(values.skills),
+      links: parseDelimitedList(values.links),
+      sections,
+      ...(sectionOrder.length > 0 ? { section_order: sectionOrder } : {}),
+      updated_at: updatedAt,
+    }
+  }
 
   // Advisory checks shown before signing; they warn but never block publishing.
   const checklist = buildPublishChecklist({
@@ -400,7 +413,14 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
           onChange={(links) => setValues((current) => ({ ...current, links }))}
         />
 
-        {sectionFields.map((field) => (
+        {orderedSectionFields.length > 1 ? (
+          <SectionOrderEditor
+            id="portfolio-section-order"
+            order={orderedSectionFields}
+            onChange={(sectionOrder) => setValues((current) => ({ ...current, sectionOrder }))}
+          />
+        ) : null}
+        {orderedSectionFields.map((field) => (
           <FormField
             key={field}
             control="textarea"
