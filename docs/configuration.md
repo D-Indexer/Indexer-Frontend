@@ -40,3 +40,17 @@ With `VITE_DEMO_MODE=true` the app does not call the backend. Templates, a sampl
 (`demo.folder`) and its portfolio come from `src/data/fixtures`. Every page shows a "Demo data"
 banner, and claim/mint/update buttons are disabled. Without demo mode, fixtures are never used:
 API failures show an error state with a retry button.
+
+## Telemetry and consent
+
+Optional telemetry is governed by one consent manager (`src/services/consent`), managed at
+`/settings` (also linked from the footer and from the first-visit notice).
+
+- Categories: `essential` (always on, never stored), `performance` (RUM, `VITE_RUM_ENDPOINT`) and
+  `errors` (error reporting). Optional categories are off until the user accepts them.
+- Global Privacy Control (`navigator.globalPrivacyControl`) and Do Not Track (`navigator.doNotTrack === '1'`)
+  force every optional category off, regardless of stored choices.
+- Choices are stored under `folder.consent` with a schema version. "Clear all local data" removes them,
+  which returns the user to the undecided state.
+- Revoking consent stops RUM beacons immediately, without a reload. `web-vitals` is only imported once
+  performance consent is granted.
