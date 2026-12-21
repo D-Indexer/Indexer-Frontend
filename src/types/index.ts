@@ -84,6 +84,10 @@ export interface PortfolioContent {
   experience?: Position[]
   /** Structured education history; absent in legacy documents. */
   education?: Study[]
+  /** Structured projects; absent in legacy documents (use `sections.projects`). */
+  projects?: Project[]
+  /** Structured projects; absent in legacy documents (use `sections.projects`). */
+  projects?: Project[]
   /** `markdown`: bio and sections use the restricted Markdown subset. Absent on older documents (plain text). */
   content_format?: 'markdown'
   updated_at: string
@@ -109,6 +113,22 @@ export interface Position {
   url?: string
 }
 
+/** A project's date range. `end` absent means the project is ongoing. */
+export interface ProjectPeriod {
+  start: PartialDate
+  end?: PartialDate
+}
+
+/** A portfolio project, rendered as a card. Limits live in `src/utils/projects.ts`. */
+export interface Project {
+  title: string
+  role?: string
+  period?: ProjectPeriod
+  summary: string
+  tech: string[]
+  links: PortfolioLink[]
+}
+
 /** An education entry. `endDate` absent means the study is ongoing. */
 export interface Study {
   institution: string
@@ -117,6 +137,16 @@ export interface Study {
   startDate: PartialDate
   endDate?: PartialDate
   url?: string
+}
+
+/** A portfolio project, rendered as a card. `period.end` absent means ongoing. */
+export interface Project {
+  title: string
+  role?: string
+  period?: { start: PartialDate; end?: PartialDate }
+  summary: string
+  tech: string[]
+  links: PortfolioLink[]
 }
 
 export interface ApiError {
