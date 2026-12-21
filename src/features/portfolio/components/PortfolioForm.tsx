@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { FormField } from '@/components/forms'
-import { Button, Card, ExternalLink, LoadingState, Markdown } from '@/components/ui'
+import { Button, Card, ExternalLink, LoadingState, Markdown, useConfirmDialog } from '@/components/ui'
 import { TxStatus, useContractTx } from '@/features/transactions'
 import { useWalletGuard } from '@/features/wallet'
 import { useTemplates } from '@/hooks'
@@ -8,9 +8,13 @@ import { folderData, ipfsService } from '@/services'
 import { computePortfolioCid } from '@/services/ipfs/ipfsService'
 import type { Folder, Portfolio, PortfolioContent } from '@/types'
 import { humanizeField } from '@/utils/format'
+import { orderSectionKeys } from '@/utils/sectionOrder'
 import { fromJsonResume, parseJsonResume, type JsonResumeMappedValues } from '../jsonResume'
 import { getInvalidUrls, isRequired, parseDelimitedList } from '@/utils/validation'
 import { createHistoryState, historyReducer } from '../history'
+import { buildPublishChecklist, hasPublishWarnings } from '../utils/publishChecklist'
+import { PublishChecklist } from './PublishChecklist'
+import { SectionOrderEditor } from './SectionOrderEditor'
 
 /** Fields every template shares; template-specific fields become free-text sections. */
 const CORE_FIELDS = new Set(['bio', 'skills'])
@@ -21,6 +25,8 @@ interface FormValues {
   links: PortfolioLink[]
   name: string
   sections: Record<string, string>
+  /** Empty until the owner reorders sections or a published order is loaded; empty means template default. */
+  sectionOrder: string[]
   skills: string[]
   templateId: string
 }
@@ -33,6 +39,7 @@ const emptyValues = (templateId: string): FormValues => ({
   links: [],
   name: '',
   sections: {},
+  sectionOrder: [],
   skills: [],
   templateId,
 })
@@ -43,6 +50,7 @@ const fromContent = (content: PortfolioContent, templateId: string): FormValues 
   links: getPortfolioLinks(content),
   name: content.name ?? '',
   sections: content.sections ?? {},
+  sectionOrder: content.section_order ?? [],
   skills: content.skills ?? [],
   templateId,
 })
@@ -74,6 +82,7 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
   const isUpdate = portfolio !== null
   const templates = useTemplates()
   const tx = useContractTx()
+  const confirmDialog = useConfirmDialog()
   const { blockedReason } = useWalletGuard()
   const startTemplate = String(portfolio?.templateId ?? folder.templateId ?? initialTemplateId ?? '')
   const [history, dispatchHistory] = useReducer(historyReducer<FormValues>, emptyValues(startTemplate), createHistoryState)
@@ -134,23 +143,36 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
 
   const selectedTemplate = templates.data?.find((template) => String(template.id) === values.templateId)
   const sectionFields = (selectedTemplate?.metadata?.fields ?? []).filter((field) => !CORE_FIELDS.has(field))
+  const orderedSectionFields = orderSectionKeys(sectionFields, values.sectionOrder)
 
-  const set = (key: Exclude<keyof FormValues, 'sections' | 'links'>) => (event: { target: { value: string } }) =>
+  const set = (key: Exclude<keyof FormValues, 'sections' | 'sectionOrder' | 'links'>) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [key]: event.target.value }))
 
-  const buildContent = (updatedAt: string): PortfolioContent => ({
-    schema_version: 1,
-    folder: folder.name,
-    template_id: Number(values.templateId),
-    name: values.name.trim(),
-    headline: values.headline.trim(),
-    bio: values.bio.trim(),
-    skills: parseDelimitedList(values.skills),
-    links: parseDelimitedList(values.links),
-    sections: Object.fromEntries(
-      sectionFields.map((field) => [field, (values.sections[field] ?? '').trim()]).filter(([, value]) => value),
-    ),
-    updated_at: updatedAt,
+  const buildContent = (updatedAt: string): PortfolioContent => {
+    const sections = Object.fromEntries(
+      orderedSectionFields.map((field) => [field, (values.sections[field] ?? '').trim()]).filter(([, value]) => value),
+    )
+    // Persist the order only once the owner has one; empty sections are dropped from it, as they are from `sections`.
+    const sectionOrder = values.sectionOrder.length > 0 ? orderSectionKeys(Object.keys(sections), orderedSectionFields) : []
+    return {
+      schema_version: 1,
+      folder: folder.name,
+      template_id: Number(values.templateId),
+      name: values.name.trim(),
+      headline: values.headline.trim(),
+      bio: values.bio.trim(),
+      skills: parseDelimitedList(values.skills),
+      links: parseDelimitedList(values.links),
+      sections,
+      ...(sectionOrder.length > 0 ? { section_order: sectionOrder } : {}),
+      updated_at: updatedAt,
+    }
+  }
+
+  // Advisory checks shown before signing; they warn but never block publishing.
+  const checklist = buildPublishChecklist({
+    content: buildContent(publishedUpdatedAt ?? new Date().toISOString()),
+    metadata: selectedTemplate?.metadata ?? null,
   })
 
   // Pristine relative to the published content: nothing to upload or pay for.
@@ -187,6 +209,27 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
     const sameAsPublished = isUpdate && publishedUpdatedAt !== null && (await computePortfolioCid(buildContent(publishedUpdatedAt))) === portfolio.ipfsCid
     if (sameAsPublished) return
     const content = buildContent(new Date().toISOString())
+
+    const issues = buildPublishChecklist({ content, metadata: selectedTemplate?.metadata ?? null })
+    if (hasPublishWarnings(issues)) {
+      const acknowledged = await confirmDialog.confirm({
+        title: 'Publish with warnings?',
+        description: (
+          <>
+            <p>The pre-publish checklist found items to review. Publishing is permanent on IPFS and costs a transaction.</p>
+            <ul>
+              {issues
+                .filter((item) => item.severity === 'warning')
+                .map((item) => (
+                  <li key={item.id}>{item.message}</li>
+                ))}
+            </ul>
+          </>
+        ),
+        confirmLabel: 'Publish anyway',
+      })
+      if (!acknowledged) return
+    }
 
     // Updates get a review step against the published version before anything is uploaded or signed.
     if (isUpdate && published) {
@@ -370,7 +413,14 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
           onChange={(links) => setValues((current) => ({ ...current, links }))}
         />
 
-        {sectionFields.map((field) => (
+        {orderedSectionFields.length > 1 ? (
+          <SectionOrderEditor
+            id="portfolio-section-order"
+            order={orderedSectionFields}
+            onChange={(sectionOrder) => setValues((current) => ({ ...current, sectionOrder }))}
+          />
+        ) : null}
+        {orderedSectionFields.map((field) => (
           <FormField
             key={field}
             control="textarea"
@@ -385,6 +435,8 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
           />
         ))}
 
+        <PublishChecklist items={checklist} />
+        {confirmDialog.dialog}
         <TxStatus
           {...tx}
           successMessage={

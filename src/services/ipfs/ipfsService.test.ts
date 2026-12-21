@@ -162,6 +162,14 @@ describe('document guards', () => {
     expect(isPortfolioContent(null)).toBe(false)
   })
 
+  it('accepts a section_order that lists known sections once and rejects any other', () => {
+    const withSections = { ...content, sections: { projects: 'p', awards: 'w' } }
+    expect(isPortfolioContent({ ...withSections, section_order: ['awards', 'projects'] })).toBe(true)
+    expect(isPortfolioContent({ ...withSections, section_order: ['awards', 'unknown'] })).toBe(false)
+    expect(isPortfolioContent({ ...withSections, section_order: ['awards', 'awards'] })).toBe(false)
+    expect(isPortfolioContent({ ...withSections, section_order: 'awards' })).toBe(false)
+  })
+
   it('accepts valid template metadata and rejects a malformed one', () => {
     const metadata = {
       schema_version: 1,
