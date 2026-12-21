@@ -16,8 +16,9 @@ interface Behaviour {
 
 /** Fake gateways that answer after their latency and reject with AbortError when the leg is aborted. */
 const fakeGateways = (behaviours: Record<string, Behaviour>) =>
-  vi.fn((url: string, init: RequestInit = {}) => {
-    const gateway = url.slice(0, url.lastIndexOf('/'))
+  vi.fn((url: RequestInfo | URL, init: RequestInit = {}) => {
+    const href = String(url)
+    const gateway = href.slice(0, href.lastIndexOf('/'))
     const behaviour = behaviours[gateway] as Behaviour
     const signal = init.signal as AbortSignal
     return new Promise<Response>((resolve, reject) => {
@@ -76,6 +77,8 @@ describe('hedgedFetch', () => {
     const measure = async (hedgeDelayMs: number) => {
       const durations: number[] = []
       for (let i = 0; i < 20; i++) {
+        // No latency history, so the configured order (slow gateway first) is used every time.
+        resetHedgeStats()
         const start = Date.now()
         const result = hedgedFetch(CID, [SLOW, FAST], { hedgeDelayMs, timeoutMs: 15_000, maxBytes: 1024, verify, fetchImpl })
         const elapsed = result.then(() => Date.now() - start)
