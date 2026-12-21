@@ -41,6 +41,8 @@ export interface RumOptions {
   random?: () => number
   /** Injectable for tests. */
   send?: (endpoint: string, payload: RumPayload) => boolean
+  /** Checked before every beacon, so revoked consent stops sending immediately. Defaults to allowed. */
+  canSend?: () => boolean
 }
 
 const MAX_ATTRIBUTION_LENGTH = 64
@@ -87,14 +89,14 @@ export interface RumReporter {
 }
 
 export const createRumReporter = (options: RumOptions): RumReporter => {
-  const { endpoint, sampleRate = 1, route, random = Math.random, send = defaultSend } = options
+  const { endpoint, sampleRate = 1, route, random = Math.random, send = defaultSend, canSend = () => true } = options
   const origin = typeof location === 'undefined' ? '' : location.origin
   const enabled = Boolean(endpoint) && sampleRate > 0 && random() < sampleRate
 
   return {
     enabled,
     report: (metric, data) => {
-      if (!enabled) return
+      if (!enabled || !canSend()) return
       send(endpoint, buildRumPayload(route, metric, data, origin))
     },
   }
@@ -118,6 +120,8 @@ export interface RumInitOptions {
   random?: () => number
   /** Injectable for tests. */
   send?: (endpoint: string, payload: RumPayload) => boolean
+  /** Checked before every beacon. See `RumOptions.canSend`. */
+  canSend?: () => boolean
 }
 
 /**
@@ -144,20 +148,6 @@ export const initRum = (options: RumInitOptions): RumReporter | null => {
   })
 
   return reporter
-}
-
-/** Reduces web-vitals attribution to a short element description, dropping URLs and text. */
-export const describeAttribution = (attribution: Record<string, unknown> | undefined): string | undefined => {
-  if (!attribution) return undefined
-  const element = attribution.element
-  if (typeof element === 'string') return element
-  if (element && typeof element === 'object') {
-    const node = element as { id?: unknown; tagName?: unknown }
-    const tag = typeof node.tagName === 'string' ? node.tagName.toLowerCase() : ''
-    const id = typeof node.id === 'string' && node.id ? `#${node.id}` : ''
-    if (tag || id) return `${tag}${id}`
-  }
-  return undefined
 }
 
 /** Reduces web-vitals attribution to a short element description, dropping URLs and text. */

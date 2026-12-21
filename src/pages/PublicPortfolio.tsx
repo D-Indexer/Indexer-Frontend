@@ -1,30 +1,39 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useLoaderData, useParams } from 'react-router-dom'
 import { AsyncContent, Card, ExternalLink } from '@/components/ui'
 import {
   DivergenceNotice,
+  ModerationInterstitial,
   OwnerToolbar,
   PortfolioView,
   PrintFooter,
   PublicActions,
   usePublicPortfolio,
+  useDenylist,
   VerificationBadge,
+  type PublicPortfolio,
 } from '@/features/public-portfolio'
 import { appRoutes } from '@/config/routes'
 import { PageContainer } from '@/layouts'
 import { ipfsService } from '@/services'
+import { findDenylistMatch } from '@/services/moderation'
 import { sanitizeDisplayText } from '@/utils/format'
 
 export const PublicPortfolioPage = () => {
   const { folderName = '' } = useParams<{ folderName: string }>()
   const loaderData = useLoaderData() as PublicPortfolio | null | undefined
   const hookResult = usePublicPortfolio(folderName)
+  const denylist = useDenylist()
+  /** Folder whose hidden content the visitor chose to show anyway. */
+  const [revealedFolder, setRevealedFolder] = useState('')
 
   // Use pre-fetched data from route loader if available, otherwise fallback to hook
   const data = loaderData !== undefined ? loaderData : hookResult.data
   const error = loaderData !== undefined ? null : hookResult.error
   const loading = loaderData !== undefined ? false : hookResult.loading
   const refetch = hookResult.refetch
+  const hidden =
+    data && denylist.status === 'ok' ? findDenylistMatch(denylist.entries, { cid: data.cid, folder: folderName }) : undefined
 
   useEffect(() => {
     const name = data?.content ? sanitizeDisplayText(data.content.name, 120) : sanitizeDisplayText(folderName, 120)
@@ -47,11 +56,14 @@ export const PublicPortfolioPage = () => {
             <OwnerToolbar owner={portfolio.folder.owner} />
             <PublicActions
               folderName={folderName}
+              cid={portfolio.cid}
               proof={portfolio.cid ? { cid: portfolio.cid, owner: portfolio.folder.owner, verification: portfolio.verification } : undefined}
             />
             <VerificationBadge owner={portfolio.folder.owner} verification={portfolio.verification} />
             <DivergenceNotice divergence={portfolio.divergence} />
-            {portfolio.content ? (
+            {hidden && revealedFolder !== folderName ? (
+              <ModerationInterstitial entry={hidden} cid={portfolio.cid} onReveal={() => setRevealedFolder(folderName)} />
+            ) : portfolio.content ? (
               <>
                 <Card>
                   <PortfolioView content={portfolio.content} templateId={portfolio.templateId} />

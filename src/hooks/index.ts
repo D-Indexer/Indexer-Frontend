@@ -1,4 +1,5 @@
 export { useAsync, useProgressiveTemplates } from './useAsync'
+export { useConsent } from './useConsent'
 export { useFolder } from './useFolder'
 export { useNetworkStatus } from './useNetworkStatus'
 export type { NetworkStatus } from './useNetworkStatus'

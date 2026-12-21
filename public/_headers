@@ -1,0 +1,24 @@
+# Security headers for static hosts that read this file (Cloudflare Pages, Netlify). Vite copies it
+# into dist/. The dev and preview servers send the same values from `securityHeaders` in
+# vite.config.ts; keep the two in sync. The IPFS-hosted build cannot set headers, so it is not
+# cross-origin isolated.
+
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+# The embeddable <folder-verify> widget is loaded by third-party pages (see docs/embed.md), so it
+# must not be cross-origin isolated and must be loadable from any origin. Module scripts are always
+# fetched in CORS mode, hence the Access-Control-Allow-Origin header.
+/embed/*
+  ! Cross-Origin-Opener-Policy
+  ! Cross-Origin-Embedder-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
+
+/folder-verify.js
+  ! Cross-Origin-Opener-Policy
+  ! Cross-Origin-Embedder-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *

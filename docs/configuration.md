@@ -17,6 +17,9 @@ listing each problem instead of starting.
 | `VITE_SOROBAN_RPC_URLS` | No | none | comma-separated http(s) URLs | Ordered Soroban RPC provider pool. Reads (`getAccount`, simulation, `verify_portfolio`, `get_portfolio`) and `getTransaction` polling fail over to the next provider when one is down, unhealthy or lagging behind the highest ledger seen. Writes are submitted to exactly one provider and never resubmitted. |
 | `VITE_IPFS_GATEWAY_URL` | No | `https://ipfs.io/ipfs` | http(s) URL | Gateway used to read portfolio and template JSON (`<gateway>/<cid>`). Use `http://localhost:8080/ipfs` with the backend's local Kubo node. |
 | `VITE_EXPLORER` | No | `stellar.expert` | `stellar.expert`, `stellarchain`, or `none` | Block explorer provider used to link to accounts, contracts, and transactions. Use `none` for local standalone networks to avoid broken links. |
+| `VITE_MODERATION_DENYLIST_URL` | No | none | http(s) URL | URL of the operator-signed denylist JSON. Matching CIDs and folders show an interstitial instead of the content. Empty disables moderation. See [`moderation.md`](moderation.md). |
+| `VITE_MODERATION_PUBLIC_KEY` | With the denylist URL | none | base64 SPKI DER (ECDSA P-256) | Public key that must verify the denylist signature. A denylist without a valid signature is ignored. |
+| `VITE_MODERATION_REPORT_URL` | No | none | http(s) URL | Backend endpoint that receives "Report" submissions. Empty hides the Report action. |
 | `VITE_DEMO_MODE` | No | `false` | `true` enables it | Serves bundled fixtures, shows a persistent "Demo data" banner and disables wallet transactions. |
 | `VITE_ERROR_REPORTING_DSN` | No | none | http(s) URL | Sentry-compatible DSN for opt-in error reporting. Empty disables it: the SDK is lazy-loaded only when set, so it adds nothing to the bundle. Events are scrubbed of Stellar addresses, folder names, CIDs and XDR before send and tagged with error catalog codes. |
 
@@ -40,3 +43,17 @@ With `VITE_DEMO_MODE=true` the app does not call the backend. Templates, a sampl
 (`demo.folder`) and its portfolio come from `src/data/fixtures`. Every page shows a "Demo data"
 banner, and claim/mint/update buttons are disabled. Without demo mode, fixtures are never used:
 API failures show an error state with a retry button.
+
+## Telemetry and consent
+
+Optional telemetry is governed by one consent manager (`src/services/consent`), managed at
+`/settings` (also linked from the footer and from the first-visit notice).
+
+- Categories: `essential` (always on, never stored), `performance` (RUM, `VITE_RUM_ENDPOINT`) and
+  `errors` (error reporting). Optional categories are off until the user accepts them.
+- Global Privacy Control (`navigator.globalPrivacyControl`) and Do Not Track (`navigator.doNotTrack === '1'`)
+  force every optional category off, regardless of stored choices.
+- Choices are stored under `folder.consent` with a schema version. "Clear all local data" removes them,
+  which returns the user to the undecided state.
+- Revoking consent stops RUM beacons immediately, without a reload. `web-vitals` is only imported once
+  performance consent is granted.

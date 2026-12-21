@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Card, ErrorMessage } from '@/components/ui'
 import { clearAllLocalData } from '@/services'
+import { refreshConsent } from '@/services/consent/consent'
 import { useWalletStore } from '@/store'
 
 type ResetState =
@@ -18,6 +19,7 @@ export const SettingsPanel = () => {
     setState({ status: 'clearing' })
     try {
       const result = await clearAllLocalData()
+      refreshConsent()
       disconnect()
       setState({ status: 'done', ...result })
     } catch (error) {
