@@ -1240,6 +1240,34 @@
   font-size: 0.85rem;
 }
 
+.share-dialog__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.share-dialog__panel[hidden] {
+  display: none;
+}
+
+.share-dialog__preview {
+  display: flex;
+  justify-content: center;
+}
+
+.share-dialog__snippet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 0.85rem;
+}
+
+.share-dialog__snippet textarea {
+  width: 100%;
+  resize: vertical;
+  font-size: 0.8rem;
+}
+
 @media print {
   .share-dialog__backdrop {
     display: none;
