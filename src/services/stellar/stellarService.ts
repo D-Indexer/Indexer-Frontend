@@ -26,6 +26,24 @@ export type FolderWrite =
   | { method: 'mint_portfolio'; templateId: number; ipfsCid: Cid }
   | { method: 'update_portfolio'; ipfsCid: Cid }
   | { method: 'register_template'; templateId: number; metadataUri: string }
+  | { method: 'add_admin'; adminAddress: AccountAddress }
+  | { method: 'remove_admin'; adminAddress: AccountAddress }
+
+/**
+ * Admin view functions on the Folder contract. Names and signatures are the ones this app expects
+ * from Indexer-Contract `src/lib.rs`; keep them in sync with that file when the contract changes.
+ */
+const ADMIN_VIEW = {
+  listAdmins: 'get_admins',
+  isAdmin: 'is_admin',
+  templateCount: 'get_template_count',
+  templateLimit: 'get_template_limit',
+} as const
+
+export interface TemplateCapacity {
+  count: number
+  limit: number
+}
 
 export interface TxResult {
   hash: string
@@ -83,6 +101,9 @@ export const toArgs = (owner: AccountAddress, write: FolderWrite): xdr.ScVal[] =
       return [ownerArg, nativeToScVal(write.ipfsCid, { type: 'string' })]
     case 'register_template':
       return [ownerArg, nativeToScVal(write.templateId, { type: 'u32' }), nativeToScVal(write.metadataUri, { type: 'string' })]
+    case 'add_admin':
+    case 'remove_admin':
+      return [ownerArg, new Address(write.adminAddress).toScVal()]
   }
 }
 
@@ -232,6 +253,18 @@ export const stellarService = {
     })
   },
 
+  /**
+   * Simulates a call on the Folder contract and returns the raw RPC response, failures included.
+   * Nothing is submitted; the dev-only contract playground uses it to show decoded errors and costs.
+   */
+  simulateContractView: async (method: string, args: xdr.ScVal[]): Promise<rpc.Api.SimulateTransactionResponse> => {
+    const tx = new TransactionBuilder(new Account(READ_ONLY_SOURCE, '0'), { fee: BASE_FEE, networkPassphrase: getNetworkPassphrase() })
+      .addOperation(new Contract(env.folderContractId).call(method, ...args))
+      .setTimeout(120)
+      .build()
+    return getPool().read((server) => server.simulateTransaction(tx))
+  },
+
   /** Ledger data for proof bundles: the latest ledger and when the contract instance expires (null if unreadable). */
   getLedgerSnapshot: async (): Promise<{ latestLedger: number; liveUntilLedger: number | null }> => {
     const rpcServer = getServer()
@@ -257,6 +290,34 @@ export const stellarService = {
       if (error instanceof TransactionError && error.options.contractErrorCode === 5) return null
       throw error
     }
+  },
+
+  /** Admin roster from the contract (`get_admins`). */
+  getAdmins: async (): Promise<AccountAddress[]> =>
+    cachedRead(ADMIN_VIEW.listAdmins, [], async () => {
+      const { simulation } = await simulate(new Account(READ_ONLY_SOURCE, '0'), ADMIN_VIEW.listAdmins, [])
+      if (!simulation.result) return []
+      return (scValToNative(simulation.result.retval) as string[]) as AccountAddress[]
+    }),
+
+  /** Whether `address` holds the admin role, checked on-chain (`is_admin`). Never derived from local state. */
+  isAdmin: async (address: AccountAddress): Promise<boolean> => {
+    const args = [new Address(address).toScVal()]
+    return cachedRead(ADMIN_VIEW.isAdmin, args, async () => {
+      const { simulation } = await simulate(new Account(READ_ONLY_SOURCE, '0'), ADMIN_VIEW.isAdmin, args)
+      return simulation.result ? scValToNative(simulation.result.retval) === true : false
+    })
+  },
+
+  /** Registered template count and the registry limit (`get_template_count`, `get_template_limit`). */
+  getTemplateCapacity: async (): Promise<TemplateCapacity> => {
+    const read = (method: string) =>
+      cachedRead(method, [], async () => {
+        const { simulation } = await simulate(new Account(READ_ONLY_SOURCE, '0'), method, [])
+        return simulation.result ? Number(scValToNative(simulation.result.retval)) : 0
+      })
+    const [count, limit] = await Promise.all([read(ADMIN_VIEW.templateCount), read(ADMIN_VIEW.templateLimit)])
+    return { count, limit }
   },
 
   /** Cache hit/miss counters for diagnostics. */

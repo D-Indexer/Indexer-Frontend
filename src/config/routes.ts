@@ -4,8 +4,11 @@ export const appRoutes = {
   templates: '/templates',
   publicByAddress: '/a/:address',
   explore: '/explore',
+  admin: '/admin',
   publicPortfolio: '/p/:folderName',
   publicPortfolioFor: (folderName: string) => `/p/${encodeURIComponent(folderName)}`,
+  /** Dev-only contract playground; mounted only when `devToolsEnabled` is true (see app/routing). */
+  devContract: '/dev/contract',
 } as const
 
 /**
