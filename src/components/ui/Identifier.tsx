@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { classNames } from '@/utils/classNames'
+import { Tooltip } from './Tooltip'
 
 /** `GABC…WXYZ` style middle truncation for addresses, contracts, CIDs and hashes. */
 export const truncateIdentifier = (value: string, visible = 4) =>
