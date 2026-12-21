@@ -1,5 +1,6 @@
 import { Badge, Card, Identifier } from '@/components/ui'
 import { cidFromIpfsUri, ipfsService } from '@/services'
+import { isCid } from '@/types/brands'
 import type { TemplateWithMetadata } from '@/types'
 import { humanizeField, sanitizeDisplayText } from '@/utils/format'
 
@@ -61,7 +62,7 @@ export const TemplateCard = ({ action, headingLevel = 2, template }: TemplateCar
       ) : null}
       <div className="template-card__footer">
         {cid ? (
-          <Identifier className="muted small" label="Metadata CID" value={cid} href={ipfsService.gatewayUrl(cid)} visible={6} />
+          <Identifier className="muted small" label="Metadata CID" value={cid} href={isCid(cid) ? ipfsService.gatewayUrl(cid) : undefined} visible={6} />
         ) : null}
         {isMismatch ? (
           <button type="button" disabled className="btn btn--secondary opacity-50 cursor-not-allowed text-xs">

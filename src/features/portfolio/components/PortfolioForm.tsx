@@ -6,6 +6,7 @@ import { useWalletGuard } from '@/features/wallet'
 import { useTemplates } from '@/hooks'
 import { folderData, ipfsService } from '@/services'
 import { computePortfolioCid } from '@/services/ipfs/ipfsService'
+import { isCid, parseAccountAddress, unwrapBrand } from '@/types/brands'
 import type { Folder, Portfolio, PortfolioContent } from '@/types'
 import { humanizeField } from '@/utils/format'
 import { fromJsonResume, parseJsonResume, type JsonResumeMappedValues } from '../jsonResume'
@@ -89,7 +90,7 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
     setLoadingContent(true)
     // Remember the CID this edit is based on, to detect a concurrent update before signing.
     stellarService
-      .getOnChainPortfolio(owner)
+      .getOnChainPortfolio(unwrapBrand(parseAccountAddress(owner)))
       .then((onChain) => onChain?.ipfsCid ?? portfolio.ipfsCid)
       .catch(() => portfolio.ipfsCid)
       .then((cid) => {
@@ -220,7 +221,7 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
         those changes.
       </p>
       <p>
-        <ExternalLink className="mono" href={ipfsService.gatewayUrl(tx.conflict)}>View the newer version</ExternalLink>
+        <ExternalLink className="mono" href={isCid(tx.conflict) ? ipfsService.gatewayUrl(tx.conflict) : undefined}>View the newer version</ExternalLink>
       </p>
       <div>
         <Button type="button" onClick={() => void mergeWithNewer(tx.conflict as string)}>Merge: review my changes against it</Button>{' '}

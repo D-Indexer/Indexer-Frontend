@@ -14,6 +14,7 @@ import { env } from '@/config/env'
 import { describeContractError, extractContractErrorCode, getContractErrorCodeString } from './contractErrors'
 import { getNetworkPassphrase } from './network'
 import { WalletError } from './freighterWallet'
+import type { AccountAddress, Cid, FolderName } from '@/types/brands'
 
 /** Stages reported while a write is in flight, so the UI can say what is happening. */
 export type TxStage = 'preparing' | 'signing' | 'submitting' | 'confirming'
@@ -21,10 +22,28 @@ export type TxStage = 'preparing' | 'signing' | 'submitting' | 'confirming'
 export type TxSigner = (xdr: string, address: string, networkPassphrase: string) => Promise<string>
 
 export type FolderWrite =
-  | { method: 'claim_folder'; folderName: string }
-  | { method: 'mint_portfolio'; templateId: number; ipfsCid: string }
-  | { method: 'update_portfolio'; ipfsCid: string }
+  | { method: 'claim_folder'; folderName: FolderName }
+  | { method: 'mint_portfolio'; templateId: number; ipfsCid: Cid }
+  | { method: 'update_portfolio'; ipfsCid: Cid }
   | { method: 'register_template'; templateId: number; metadataUri: string }
+  | { method: 'add_admin'; adminAddress: AccountAddress }
+  | { method: 'remove_admin'; adminAddress: AccountAddress }
+
+/**
+ * Admin view functions on the Folder contract. Names and signatures are the ones this app expects
+ * from Indexer-Contract `src/lib.rs`; keep them in sync with that file when the contract changes.
+ */
+const ADMIN_VIEW = {
+  listAdmins: 'get_admins',
+  isAdmin: 'is_admin',
+  templateCount: 'get_template_count',
+  templateLimit: 'get_template_limit',
+} as const
+
+export interface TemplateCapacity {
+  count: number
+  limit: number
+}
 
 export interface TxResult {
   hash: string
@@ -71,7 +90,7 @@ export const setSorobanServer = (next: rpc.Server | null) => {
 }
 
 /** Contract method + arguments for a write; exported so tests can pin the encoded XDR. */
-export const toArgs = (owner: string, write: FolderWrite): xdr.ScVal[] => {
+export const toArgs = (owner: AccountAddress, write: FolderWrite): xdr.ScVal[] => {
   const ownerArg = new Address(owner).toScVal()
   switch (write.method) {
     case 'claim_folder':
@@ -82,6 +101,9 @@ export const toArgs = (owner: string, write: FolderWrite): xdr.ScVal[] => {
       return [ownerArg, nativeToScVal(write.ipfsCid, { type: 'string' })]
     case 'register_template':
       return [ownerArg, nativeToScVal(write.templateId, { type: 'u32' }), nativeToScVal(write.metadataUri, { type: 'string' })]
+    case 'add_admin':
+    case 'remove_admin':
+      return [ownerArg, new Address(write.adminAddress).toScVal()]
   }
 }
 
@@ -93,7 +115,7 @@ const errorFromText = (text: string, hash?: string) => {
   return null
 }
 
-const loadAccount = async (address: string) => {
+const loadAccount = async (address: AccountAddress) => {
   try {
     return await getPool().read((server) => server.getAccount(address))
   } catch (error) {
@@ -107,7 +129,7 @@ const loadAccount = async (address: string) => {
 }
 
 /** Builds the unsigned transaction that `invoke` simulates for a write. */
-export const buildInvokeTransaction = (source: Account, owner: string, write: FolderWrite) =>
+export const buildInvokeTransaction = (source: Account, owner: AccountAddress, write: FolderWrite) =>
   new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: getNetworkPassphrase() })
     .addOperation(new Contract(env.folderContractId).call(write.method, ...toArgs(owner, write)))
     .setTimeout(120)
@@ -147,7 +169,7 @@ const cachedRead = <T>(method: string, args: xdr.ScVal[], load: () => Promise<T>
   readCache.read(readCache.key(method, args.map((arg) => arg.toXDR('base64'))), load)
 
 /** Drops cached reads of `owner` after a write, so the next read sees the new state. */
-const invalidateOwner = (owner: string) => {
+const invalidateOwner = (owner: AccountAddress) => {
   const ownerXdr = new Address(owner).toScVal().toXDR('base64')
   readCache.invalidate((key) => key.includes(ownerXdr))
 }
@@ -164,7 +186,7 @@ export const stellarService = {
    * Sequence diagrams (claim, mint, update, public verification) with trust boundaries:
    * `docs/architecture.md#flows`.
    */
-  invoke: async (owner: string, write: FolderWrite, sign: TxSigner, onStage?: (stage: TxStage) => void, signal?: AbortSignal): Promise<TxResult> => {
+  invoke: async (owner: AccountAddress, write: FolderWrite, sign: TxSigner, onStage?: (stage: TxStage) => void, signal?: AbortSignal): Promise<TxResult> => {
     const networkPassphrase = getNetworkPassphrase()
     onStage?.('preparing')
     const account = await loadAccount(owner)
@@ -223,12 +245,24 @@ export const stellarService = {
   },
 
   /** Read-only `verify_portfolio(owner)` via simulation; true when a portfolio NFT exists on-chain. */
-  verifyPortfolio: async (owner: string): Promise<boolean> => {
+  verifyPortfolio: async (owner: AccountAddress): Promise<boolean> => {
     const args = [new Address(owner).toScVal()]
     return cachedRead('verify_portfolio', args, async () => {
       const { simulation } = await simulate(new Account(READ_ONLY_SOURCE, '0'), 'verify_portfolio', args)
       return simulation.result ? scValToNative(simulation.result.retval) === true : false
     })
+  },
+
+  /**
+   * Simulates a call on the Folder contract and returns the raw RPC response, failures included.
+   * Nothing is submitted; the dev-only contract playground uses it to show decoded errors and costs.
+   */
+  simulateContractView: async (method: string, args: xdr.ScVal[]): Promise<rpc.Api.SimulateTransactionResponse> => {
+    const tx = new TransactionBuilder(new Account(READ_ONLY_SOURCE, '0'), { fee: BASE_FEE, networkPassphrase: getNetworkPassphrase() })
+      .addOperation(new Contract(env.folderContractId).call(method, ...args))
+      .setTimeout(120)
+      .build()
+    return getPool().read((server) => server.simulateTransaction(tx))
   },
 
   /** Ledger data for proof bundles: the latest ledger and when the contract instance expires (null if unreadable). */
@@ -246,7 +280,7 @@ export const stellarService = {
   },
 
   /** Read-only `get_portfolio(owner)`: the CID and template currently anchored on-chain. */
-  getOnChainPortfolio: async (owner: string): Promise<OnChainPortfolioState | null> => {
+  getOnChainPortfolio: async (owner: AccountAddress): Promise<OnChainPortfolioState | null> => {
     try {
       const { simulation } = await simulate(new Account(READ_ONLY_SOURCE, '0'), 'get_portfolio', [new Address(owner).toScVal()])
       if (!simulation.result) return null
@@ -258,11 +292,39 @@ export const stellarService = {
     }
   },
 
+  /** Admin roster from the contract (`get_admins`). */
+  getAdmins: async (): Promise<AccountAddress[]> =>
+    cachedRead(ADMIN_VIEW.listAdmins, [], async () => {
+      const { simulation } = await simulate(new Account(READ_ONLY_SOURCE, '0'), ADMIN_VIEW.listAdmins, [])
+      if (!simulation.result) return []
+      return (scValToNative(simulation.result.retval) as string[]) as AccountAddress[]
+    }),
+
+  /** Whether `address` holds the admin role, checked on-chain (`is_admin`). Never derived from local state. */
+  isAdmin: async (address: AccountAddress): Promise<boolean> => {
+    const args = [new Address(address).toScVal()]
+    return cachedRead(ADMIN_VIEW.isAdmin, args, async () => {
+      const { simulation } = await simulate(new Account(READ_ONLY_SOURCE, '0'), ADMIN_VIEW.isAdmin, args)
+      return simulation.result ? scValToNative(simulation.result.retval) === true : false
+    })
+  },
+
+  /** Registered template count and the registry limit (`get_template_count`, `get_template_limit`). */
+  getTemplateCapacity: async (): Promise<TemplateCapacity> => {
+    const read = (method: string) =>
+      cachedRead(method, [], async () => {
+        const { simulation } = await simulate(new Account(READ_ONLY_SOURCE, '0'), method, [])
+        return simulation.result ? Number(scValToNative(simulation.result.retval)) : 0
+      })
+    const [count, limit] = await Promise.all([read(ADMIN_VIEW.templateCount), read(ADMIN_VIEW.templateLimit)])
+    return { count, limit }
+  },
+
   /** Cache hit/miss counters for diagnostics. */
   readCacheMetrics: () => readCache.metrics(),
 
   /** Drops cached reads of `owner` (e.g. after a write made outside this service). */
-  invalidateReads: (owner: string) => invalidateOwner(owner),
+  invalidateReads: (owner: AccountAddress) => invalidateOwner(owner),
 }
 
 /** Finds the first contract error (`Error(Contract, #N)`) in a failed transaction's diagnostic events. */

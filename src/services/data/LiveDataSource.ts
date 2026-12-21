@@ -3,6 +3,7 @@ import { ipfsService } from '@/services/ipfs/ipfsService'
 import { portfolioApi } from '@/services/portfolio/portfolioApi'
 import { stellarService } from '@/services/stellar/stellarService'
 import { templateApi } from '@/services/templates/templateApi'
+import { parseAccountAddress, parseCid, unwrapBrand } from '@/types/brands'
 import type { Folder, Portfolio, PortfolioContent, TemplateWithMetadata } from '@/types'
 import type { FolderDataSource } from './types'
 
@@ -32,13 +33,14 @@ export class LiveDataSource implements FolderDataSource {
   }
 
   async getPortfolioContent(cid: string): Promise<PortfolioContent> {
-    return ipfsService.fetchJson<PortfolioContent>(cid)
+    return ipfsService.fetchJson<PortfolioContent>(unwrapBrand(parseCid(cid)))
   }
 
   async verifyPortfolio(owner: string): Promise<[boolean, { ipfsCid: string; templateId: number; mintedAt: number } | null] | null> {
+    const address = unwrapBrand(parseAccountAddress(owner))
     return Promise.all([
-      stellarService.verifyPortfolio(owner),
-      stellarService.getOnChainPortfolio(owner),
+      stellarService.verifyPortfolio(address),
+      stellarService.getOnChainPortfolio(address),
     ])
   }
 }

@@ -5,7 +5,8 @@ import { toApiError } from '@/services/http/errors'
 import type { PortfolioContent, Template, TemplateMetadata } from '@/types'
 import { canonicalizeJson } from './canonicalJson'
 import { cidCache } from './cidCache'
-import { cidFromIpfsUri, computeRawCidV1, isRawCidV1, isValidContractCid } from './cid'
+import { cidFromIpfsUri, computeRawCidV1, isRawCidV1 } from './cid'
+import { parseCid, type Cid } from '@/types/brands'
 
 export type IpfsErrorCode = 'too_large' | 'timeout' | 'unreachable' | 'bad_status' | 'invalid' | 'upload'
 
@@ -151,7 +152,7 @@ const UNSUPPORTED_TYPE_HINT =
 export const serializePortfolioContent = (content: PortfolioContent) => canonicalizeJson(content)
 
 export type ContentVerification = 'hash-verified' | 'unverified'
-const verifyCid = async (cid: string, bytes: Uint8Array, source: string): Promise<ContentVerification> => {
+const verifyCid = async (cid: Cid, bytes: Uint8Array, source: string): Promise<ContentVerification> => {
   if (isRawCidV1(cid) && (await computeRawCidV1(bytes)) !== cid) {
     throw new IpfsError(`${source} returned content that does not match CID ${cid}.`)
   }
@@ -162,10 +163,10 @@ const verifyCid = async (cid: string, bytes: Uint8Array, source: string): Promis
 export const computePortfolioCid = (content: PortfolioContent) => computeRawCidV1(serializePortfolioContent(content))
 
 export const ipfsService = {
-  gatewayUrl: (cid: string) => `${env.ipfsGatewayUrl}/${cid}`,
+  gatewayUrl: (cid: Cid) => `${env.ipfsGatewayUrl}/${cid}`,
 
   /** URL for links users open in the browser: subdomain gateway when configured, else the path gateway. */
-  gatewayBrowseUrl: (cid: string) => {
+  gatewayBrowseUrl: (cid: Cid) => {
     if (!env.ipfsSubdomainGateway) return `${env.ipfsGatewayUrl}/${cid}`
     const base = new URL(env.ipfsSubdomainGateway)
     return `${base.protocol}//${toDnsSafeCid(cid)}.ipfs.${base.host}/`
@@ -179,7 +180,7 @@ export const ipfsService = {
    * Sequence diagrams (mint, update, public verification) with trust boundaries:
    * `docs/architecture.md#flows`.
    */
-  uploadPortfolioContent: async (content: PortfolioContent): Promise<string> => {
+  uploadPortfolioContent: async (content: PortfolioContent): Promise<Cid> => {
     const text = serializePortfolioContent(content)
     const bytes = new TextEncoder().encode(text)
     const form = new FormData()
@@ -204,15 +205,16 @@ export const ipfsService = {
     if (!cid) {
       throw new IpfsError('The backend upload response did not include a CID.')
     }
-    if (!isValidContractCid(cid)) {
+    const parsedCid = parseCid(cid)
+    if (!parsedCid.ok) {
       throw new IpfsError(`The backend returned "${cid}", which the Folder contract would reject as an invalid CID.`)
     }
-    await verifyCid(cid, bytes, 'The backend')
-    return cid
+    await verifyCid(parsedCid.value, bytes, 'The backend')
+    return parsedCid.value
   },
 
   /** Fetches JSON from the gateway and checks it against its CID when the CID is recomputable. */
-  fetchJson: async <T>(cid: string, options: { signal?: AbortSignal; timeoutMs?: number; maxBytes?: number } = {}): Promise<T> => {
+  fetchJson: async <T>(cid: Cid, options: { signal?: AbortSignal; timeoutMs?: number; maxBytes?: number } = {}): Promise<T> => {
     const parse = (bytes: Uint8Array): T => {
       try {
         return JSON.parse(new TextDecoder().decode(bytes)) as T
@@ -263,7 +265,7 @@ export const ipfsService = {
   },
 
   /** Backwards-compatible JSON reader; callers needing UI disclosure use fetchJsonWithVerification. */
-  fetchJson: async <T>(cid: string): Promise<T> => (await ipfsService.fetchJsonWithVerification<T>(cid)).value,
+  fetchJson: async <T>(cid: Cid): Promise<T> => (await ipfsService.fetchJsonWithVerification<T>(cid)).value,
 
   /**
    * Resolves a template's metadata along with its integrity status:
@@ -284,8 +286,10 @@ export const ipfsService = {
       }
     }
 
+    const parsedCid = parseCid(cid)
+    if (!parsedCid.ok) return { metadata: null, metadataStatus: 'error' }
     try {
-      return await ipfsService.fetchJson<TemplateMetadata>(cid, isTemplateMetadata)
+      return await ipfsService.fetchJson<TemplateMetadata>(parsedCid.value, isTemplateMetadata)
     } catch {
       return null
     }
