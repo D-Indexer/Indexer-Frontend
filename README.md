@@ -134,7 +134,8 @@ changed files in the job summary.
 4. **Verify**: `/p/<name>.folder` resolves the owner through the indexer, calls `verify_portfolio`
    and `get_portfolio` on-chain, and renders the IPFS content with its template.
 
-See [docs/architecture.md](docs/architecture.md) for the module layout.
+See [docs/architecture.md](docs/architecture.md) for the module layout, and
+[SECURITY.md](SECURITY.md) for private vulnerability reporting and the disclosure policy.
 
 ## JSON Resume import
 
