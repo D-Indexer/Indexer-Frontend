@@ -70,6 +70,7 @@ export const isPortfolioContent = (value: unknown): value is PortfolioContent =>
     isStringArray(value.skills) &&
     isStringArray(value.links) &&
     isStringRecord(value.sections) &&
+    (value.endorsements === undefined || isStringArray(value.endorsements)) &&
     typeof value.updated_at === 'string'
   )
 }

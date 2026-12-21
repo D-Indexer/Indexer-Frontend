@@ -82,7 +82,24 @@ export interface PortfolioContent {
   sections: Record<string, string>
   /** `markdown`: bio and sections use the restricted Markdown subset. Absent on older documents (plain text). */
   content_format?: 'markdown'
+  /** CIDs of endorsement attestations the owner chose to display; absent on older documents. */
+  endorsements?: string[]
   updated_at: string
+}
+
+/**
+ * Signed skill endorsement pinned to IPFS. `signature` is a base64 ed25519 signature by `endorser`
+ * over the SEP-53 digest of the canonical JSON of the other fields (see `features/endorsements`).
+ */
+export interface EndorsementAttestation {
+  type: 'endorsement'
+  /** Folder owner being endorsed (G-address). */
+  subject: string
+  skill: string
+  /** Folder owner giving the endorsement (G-address). */
+  endorser: string
+  issuedAt: string
+  signature: string
 }
 
 export interface ApiError {
