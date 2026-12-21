@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { FormField } from '@/components/forms'
-import { Button, Card, ExternalLink, LoadingState, Markdown } from '@/components/ui'
+import { Button, Card, ExternalLink, LoadingState } from '@/components/ui'
 import { TxStatus, useContractTx } from '@/features/transactions'
 import { useWalletGuard } from '@/features/wallet'
 import { useTemplates } from '@/hooks'
@@ -11,6 +11,7 @@ import { humanizeField } from '@/utils/format'
 import { fromJsonResume, parseJsonResume, type JsonResumeMappedValues } from '../jsonResume'
 import { getInvalidUrls, isRequired, parseDelimitedList } from '@/utils/validation'
 import { createHistoryState, historyReducer } from '../history'
+import { PortfolioPreview } from './PortfolioPreview'
 
 /** Fields every template shares; template-specific fields become free-text sections. */
 const CORE_FIELDS = new Set(['bio', 'skills'])
@@ -119,18 +120,6 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
 
   /** New documents use Markdown; an existing plain-text document stays plain so it renders as before. */
   const markdown = !published || published.content_format === 'markdown'
-  const withPreview = (field: ReactNode, text: string, label: string) =>
-    markdown ? (
-      <div className="editor-split">
-        {field}
-        <aside className="editor-split__preview" aria-label={`Preview of ${label}`}>
-          <p className="muted">Preview</p>
-          <Markdown className="portfolio__prose" source={text} />
-        </aside>
-      </div>
-    ) : (
-      field
-    )
 
   const selectedTemplate = templates.data?.find((template) => String(template.id) === values.templateId)
   const sectionFields = (selectedTemplate?.metadata?.fields ?? []).filter((field) => !CORE_FIELDS.has(field))
@@ -252,6 +241,10 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
 
   return (
     <Card>
+      <PortfolioPreview
+        content={{ ...buildContent(publishedUpdatedAt ?? ''), content_format: markdown ? 'markdown' : undefined }}
+        templateId={values.templateId ? Number(values.templateId) : null}
+      >
       <form
         className="form"
         onSubmit={(event) => void handleSubmit(event)}
@@ -348,20 +341,16 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
           value={values.headline}
           onChange={set('headline')}
         />
-        {withPreview(
-          <FormField
-            control="textarea"
-            id="portfolio-bio"
-            label="Bio"
-            required
-            helpText={markdown ? 'Markdown: emphasis, lists, links, headings and code. HTML is not rendered.' : undefined}
-            error={errors.bio}
-            value={values.bio}
-            onChange={set('bio')}
-          />,
-          values.bio,
-          'Bio',
-        )}
+        <FormField
+          control="textarea"
+          id="portfolio-bio"
+          label="Bio"
+          required
+          helpText={markdown ? 'Markdown: emphasis, lists, links, headings and code. HTML is not rendered.' : undefined}
+          error={errors.bio}
+          value={values.bio}
+          onChange={set('bio')}
+        />
         <FormField id="portfolio-skills" label="Skills" helpText="Separate skills with commas." value={values.skills} onChange={set('skills')} />
         <LinksEditor
           id="portfolio-links"
@@ -402,6 +391,7 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
           {tx.busy ? 'Publishing…' : isUpdate ? 'Upload and update portfolio' : 'Upload and mint portfolio'}
         </Button>
       </form>
+      </PortfolioPreview>
     </Card>
   )
 }

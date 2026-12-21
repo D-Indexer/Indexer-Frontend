@@ -1088,6 +1088,53 @@
   white-space: pre-line;
 }
 
+/* Editor beside a live preview. Modes are set on the container by PortfolioPreview. */
+.editor-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.editor-split__form,
+.editor-split__preview {
+  min-width: 0;
+}
+
+.editor-split--edit .editor-split__preview,
+.editor-split--preview .editor-split__form {
+  display: none;
+}
+
+.editor-split--preview {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 900px) {
+  .editor-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.portfolio-preview__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* Frame sized to a device width. Its own container lets templates respond to the frame, not the viewport. */
+.portfolio-preview {
+  margin-inline: auto;
+  max-width: 100%;
+  container-type: inline-size;
+  /* Keep template styles from leaking into the editor chrome around the preview. */
+  contain: layout paint style;
+  isolation: isolate;
+  overflow-x: auto;
+}
+
 .portfolio__lead {
   font-size: 1.15rem;
 }
