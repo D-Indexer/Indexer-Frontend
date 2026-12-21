@@ -1,8 +1,10 @@
+import type { PortfolioContent } from '@/schemas/portfolioContent'
 import { computeRawCidV1, isRawCidV1 } from '@/services/ipfs/cid'
+import { type PortfolioSignatureStatus, verifyPortfolioSignature } from '@/services/ipfs/portfolioSignature'
 
 /** Result states of the widget. No React or DOM imports here, so it is shared by the embed and unit-testable. */
 export type EmbedState =
-  | { status: 'verified'; cid: string; displayName: string; owner: string }
+  | { status: 'verified'; cid: string; displayName: string; owner: string; signature: PortfolioSignatureStatus }
   | { status: 'not_minted'; reason: string }
   | { status: 'error'; message: string }
 
@@ -33,13 +35,15 @@ export const verifyFolder = async (name: string, deps: VerifyDeps): Promise<Embe
       return { status: 'error', message: 'Portfolio content does not match its on-chain CID.' }
     }
     let displayName = name
+    let signature: PortfolioSignatureStatus = 'absent'
     try {
       const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { name?: unknown }
       if (typeof parsed.name === 'string' && parsed.name) displayName = parsed.name
+      signature = await verifyPortfolioSignature(parsed as PortfolioContent, owner)
     } catch {
       // Content that is not JSON still verifies by hash; fall back to the folder name.
     }
-    return { status: 'verified', cid: onChain.ipfsCid, displayName, owner }
+    return { status: 'verified', cid: onChain.ipfsCid, displayName, owner, signature }
   } catch (error) {
     return { status: 'error', message: errorMessage(error) }
   }

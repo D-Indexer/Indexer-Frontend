@@ -70,6 +70,16 @@ const PrivateSectionsEnvelopeSchema = obj({
   ciphertext: str,
 })
 
+/** Owner's detached ed25519 signature (SEP-53 message signing); see `docs/portfolio-signature.md`. */
+const PortfolioSignatureSchema = obj({
+  alg: lit('ed25519-sep53'),
+  /** G-address of the signing key; must equal the owner for the signature to count as the owner's. */
+  publicKey: str,
+  /** Base64 of the 64-byte ed25519 signature. */
+  value: str,
+  signedAt: str,
+})
+
 export const PortfolioContentSchema = obj({
   schema_version: lit(1),
   folder: str,
@@ -88,11 +98,14 @@ export const PortfolioContentSchema = obj({
   /** AES-GCM encrypted private sections; the key is only in the owner's share link. */
   private_sections: opt(PrivateSectionsEnvelopeSchema),
   updated_at: str,
+  /** Optional owner signature; absent in unsigned and legacy documents (schema_version stays 1). */
+  signature: opt(PortfolioSignatureSchema),
 })
 
 export type PortfolioLink = Infer<typeof PortfolioLinkSchema>
 export type PortfolioLinkKind = PortfolioLink['kind']
 export type PrivateSectionsEnvelope = Infer<typeof PrivateSectionsEnvelopeSchema>
+export type PortfolioSignature = Infer<typeof PortfolioSignatureSchema>
 export type PortfolioContent = Infer<typeof PortfolioContentSchema>
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

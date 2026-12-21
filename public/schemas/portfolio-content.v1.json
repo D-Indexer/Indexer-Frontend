@@ -93,6 +93,29 @@
     },
     "updated_at": {
       "type": "string"
+    },
+    "signature": {
+      "type": "object",
+      "properties": {
+        "alg": {
+          "const": "ed25519-sep53"
+        },
+        "publicKey": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "signedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "alg",
+        "publicKey",
+        "value",
+        "signedAt"
+      ]
     }
   },
   "required": [

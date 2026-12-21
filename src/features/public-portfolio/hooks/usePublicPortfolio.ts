@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { env } from '@/config/env'
 import { folderData, toApiError } from '@/services'
+import { type PortfolioSignatureStatus, verifyPortfolioSignature } from '@/services/ipfs/portfolioSignature'
 import { stellarService } from '@/services/stellar/stellarService'
 import type { Folder, PortfolioContent } from '@/types'
 
@@ -38,6 +39,8 @@ export interface PublicPortfolio {
   contentError: string | null
   /** True when the document was fetched but is not a valid portfolio (malformed content). */
   contentInvalid: boolean
+  /** The owner's signature on the loaded content; `absent` when there is no content or no signature. */
+  signature: PortfolioSignatureStatus
   folder: Folder
   /** Fields where the indexer disagrees with the chain; rendering uses the on-chain values. */
   divergence: Divergence[]
@@ -116,5 +119,7 @@ export const loadPublicPortfolio = async (folderName: string): Promise<PublicPor
     }
   }
 
-  return { cid, content, contentError, divergence, folder, templateId, verification }
+  const signature = content ? await verifyPortfolioSignature(content, folder.owner) : 'absent'
+
+  return { cid, content, contentError, divergence, folder, signature, templateId, verification }
 }

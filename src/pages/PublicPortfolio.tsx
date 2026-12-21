@@ -8,6 +8,7 @@ import {
   PortfolioView,
   PrintFooter,
   PublicActions,
+  SignatureNotice,
   usePrivateSections,
   usePublicPortfolio,
   VerificationBadge,
@@ -53,6 +54,7 @@ export const PublicPortfolioPage = () => {
               proof={portfolio.cid ? { cid: portfolio.cid, owner: portfolio.folder.owner, verification: portfolio.verification } : undefined}
             />
             <VerificationBadge owner={portfolio.folder.owner} verification={portfolio.verification} />
+            <SignatureNotice status={portfolio.signature} />
             <DivergenceNotice divergence={portfolio.divergence} />
             {portfolio.content ? (
               <>
