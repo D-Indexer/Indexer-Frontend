@@ -91,7 +91,9 @@ export const durationInMonths = (entry: TimelineEntry, today: Date = new Date())
   if (!start) return null
   const end = entry.endDate === undefined ? todayParts(today) : parsePartialDate(entry.endDate)
   if (!end) return null
-  return Math.max(0, monthIndex(end) - monthIndex(start) + 1)
+  // A year-only end runs to December, matching `endBound`.
+  const endMonth = end.year * 12 + (end.month ?? 12) - 1
+  return Math.max(0, endMonth - monthIndex(start) + 1)
 }
 
 const isFullTime = (employmentType: EmploymentType | undefined) =>
