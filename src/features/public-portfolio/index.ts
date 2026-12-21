@@ -4,6 +4,8 @@ export { VerificationDetails, buildVerificationCommands } from './components/Ver
 export { loadPublicPortfolio, usePublicPortfolio } from './hooks/usePublicPortfolio'
 export type { Divergence, PublicPortfolio, Verification } from './hooks/usePublicPortfolio'
 export { PortfolioView } from './templates/PortfolioView'
+export { describeTemplateRendering, latestTemplateVersion } from './templates/registry'
+export type { TemplateRendering } from './templates/registry'
 export { OwnerToolbar } from './components/OwnerToolbar'
 export { PublicActions } from './components/PublicActions'
 export { PrintFooter } from './components/PrintFooter'
