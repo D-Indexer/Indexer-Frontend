@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  merge_group:
 
 permissions:
   contents: read
@@ -94,10 +95,15 @@ jobs:
             }
             const summary = JSON.parse(fs.readFileSync(summaryPath, 'utf8'))
             const files = Object.keys(summary).filter((key) => key !== 'total')
+            const pullNumber = context.payload.pull_request?.number
+            if (!pullNumber) {
+              core.info('No pull request in payload; skipping changed-line coverage.')
+              return
+            }
             const { data: changed } = await github.rest.pulls.listFiles({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              pull_number: context.issue.number,
+              pull_number: pullNumber,
               per_page: 100,
             })
             const changedFiles = changed
@@ -125,7 +131,9 @@ jobs:
             core.info(body)
       - run: npm run build
 
-  # Single required status check: branch protection only needs "ci-required".
+  # Single required status check: the merge queue ruleset only requires "ci-required".
+  # It runs on pull_request, push and merge_group, and fails if any upstream job
+  # failed, was cancelled or was skipped, so a broken merge commit cannot land.
   ci-required:
     name: ci-required
     if: always()
@@ -139,7 +147,7 @@ jobs:
           echo "lint:      ${{ needs.lint.result }}"
           echo "test:      ${{ needs.test.result }}"
           echo "build:     ${{ needs.build.result }}"
-          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "true" ]; then
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') || contains(needs.*.result, 'timed_out') }}" = "true" ]; then
             echo "::error::One or more CI jobs did not succeed."
             exit 1
           fi
