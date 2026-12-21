@@ -32,7 +32,8 @@ No other policy may be created. The CSP allowlist refuses any other name.
   `eval`, `new Function`, and `dangerouslySetInnerHTML` outside `TrustedSvg`. Run with `npm run lint`.
 - Violations reach the diagnostics buffer under kind `csp` (`installTrustedTypesReporting` in `src/main.tsx`).
   They appear in "Copy diagnostics". Browser console output is also available in report-only mode.
-- Acceptance criterion: zero Trusted Types violations in Chromium E2E runs of `e2e/`. This is not yet automated.
+- Acceptance criterion: zero Trusted Types violations in Chromium E2E runs. `e2e/trusted-types.spec.ts` serves the
+  document with the report-only header (the preview server does not send `public/_headers`) and fails on any violation.
 
 ## Rollout
 
