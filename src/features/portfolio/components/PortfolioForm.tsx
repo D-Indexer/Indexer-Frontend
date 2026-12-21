@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { FormField } from '@/components/forms'
-import { Button, Card, ExternalLink, LoadingState, Markdown } from '@/components/ui'
+import { Button, Card, ExternalLink, LoadingState, Markdown, useConfirmDialog } from '@/components/ui'
 import { TxStatus, useContractTx } from '@/features/transactions'
 import { useWalletGuard } from '@/features/wallet'
 import { useTemplates } from '@/hooks'
@@ -11,6 +11,8 @@ import { humanizeField } from '@/utils/format'
 import { fromJsonResume, parseJsonResume, type JsonResumeMappedValues } from '../jsonResume'
 import { getInvalidUrls, isRequired, parseDelimitedList } from '@/utils/validation'
 import { createHistoryState, historyReducer } from '../history'
+import { buildPublishChecklist, hasPublishWarnings } from '../utils/publishChecklist'
+import { PublishChecklist } from './PublishChecklist'
 
 /** Fields every template shares; template-specific fields become free-text sections. */
 const CORE_FIELDS = new Set(['bio', 'skills'])
@@ -74,6 +76,7 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
   const isUpdate = portfolio !== null
   const templates = useTemplates()
   const tx = useContractTx()
+  const confirmDialog = useConfirmDialog()
   const { blockedReason } = useWalletGuard()
   const startTemplate = String(portfolio?.templateId ?? folder.templateId ?? initialTemplateId ?? '')
   const [history, dispatchHistory] = useReducer(historyReducer<FormValues>, emptyValues(startTemplate), createHistoryState)
@@ -153,6 +156,12 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
     updated_at: updatedAt,
   })
 
+  // Advisory checks shown before signing; they warn but never block publishing.
+  const checklist = buildPublishChecklist({
+    content: buildContent(publishedUpdatedAt ?? new Date().toISOString()),
+    metadata: selectedTemplate?.metadata ?? null,
+  })
+
   // Pristine relative to the published content: nothing to upload or pay for.
   const [pristine, setPristine] = useState(false)
   useEffect(() => {
@@ -187,6 +196,27 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
     const sameAsPublished = isUpdate && publishedUpdatedAt !== null && (await computePortfolioCid(buildContent(publishedUpdatedAt))) === portfolio.ipfsCid
     if (sameAsPublished) return
     const content = buildContent(new Date().toISOString())
+
+    const issues = buildPublishChecklist({ content, metadata: selectedTemplate?.metadata ?? null })
+    if (hasPublishWarnings(issues)) {
+      const acknowledged = await confirmDialog.confirm({
+        title: 'Publish with warnings?',
+        description: (
+          <>
+            <p>The pre-publish checklist found items to review. Publishing is permanent on IPFS and costs a transaction.</p>
+            <ul>
+              {issues
+                .filter((item) => item.severity === 'warning')
+                .map((item) => (
+                  <li key={item.id}>{item.message}</li>
+                ))}
+            </ul>
+          </>
+        ),
+        confirmLabel: 'Publish anyway',
+      })
+      if (!acknowledged) return
+    }
 
     // Updates get a review step against the published version before anything is uploaded or signed.
     if (isUpdate && published) {
@@ -385,6 +415,8 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
           />
         ))}
 
+        <PublishChecklist items={checklist} />
+        {confirmDialog.dialog}
         <TxStatus
           {...tx}
           successMessage={

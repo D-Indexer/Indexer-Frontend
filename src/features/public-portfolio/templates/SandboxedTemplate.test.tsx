@@ -47,8 +47,8 @@ describe('SandboxedTemplate', () => {
 
   it('sends render content to the frame after it reports ready', () => {
     render(<SandboxedTemplate html="<p>Portfolio</p>" content={content} />)
-    const postMessage = vi.fn()
-    Object.defineProperty(frameOf(), 'contentWindow', { value: { postMessage }, configurable: true })
+    const frameWindow = frameOf().contentWindow as Window
+    const postMessage = vi.spyOn(frameWindow, 'postMessage').mockImplementation(() => undefined)
 
     fromFrame({ v: 1, type: 'ready' })
 
@@ -60,9 +60,10 @@ describe('SandboxedTemplate', () => {
     render(<SandboxedTemplate html="<p>Portfolio</p>" content={content} timeoutMs={1000} />)
 
     fromFrame({ v: 1, type: 'error', message: 'spoofed' }, 'https://evil.example')
-    act(() => vi.advanceTimersByTime(1000))
 
-    // Still waiting for the real frame: the timeout fallback applies, not the spoofed error path.
+    // A spoofed error must not trigger the fallback; the frame stays mounted.
+    expect(frameOf()).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(1000))
     expect(screen.getByRole('article')).toHaveClass('portfolio--generic')
   })
 
@@ -73,8 +74,9 @@ describe('SandboxedTemplate', () => {
     act(() => {
       window.dispatchEvent(new MessageEvent('message', { data: { v: 1, type: 'resize', height: 200 }, origin: 'null' }))
     })
-    act(() => vi.advanceTimersByTime(1000))
 
+    // A resize from another window must not count as a render; the timeout still applies.
+    act(() => vi.advanceTimersByTime(1000))
     expect(screen.getByRole('article')).toHaveClass('portfolio--generic')
   })
 
