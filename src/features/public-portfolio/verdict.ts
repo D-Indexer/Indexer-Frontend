@@ -1,4 +1,12 @@
+import type { PortfolioSignatureStatus } from '@/services/ipfs/portfolioSignature'
 import type { PublicPortfolio, Verification } from './hooks/usePublicPortfolio'
+
+/** The owner-signature notice, shown separately from the on-chain verdict. Null when there is nothing to say. */
+export interface SignatureVerdict {
+  status: Exclude<PortfolioSignatureStatus, 'absent'>
+  title: string
+  detail: string
+}
 
 /** The verdict the public page shows, in a form both the UI and the CLI can consume. */
 export interface PortfolioVerdict {
@@ -9,6 +17,40 @@ export interface PortfolioVerdict {
   title: string
   /** Longer explanation, identical to the badge body on the public page. */
   detail: string
+  /** Owner signature notice; null for unsigned documents, which carry no warning. Never affects `verified`. */
+  signature: SignatureVerdict | null
+}
+
+export const describeSignature = (status: PortfolioSignatureStatus): SignatureVerdict | null => {
+  switch (status) {
+    case 'absent':
+      return null
+    case 'valid':
+      return {
+        status,
+        title: 'Signed by owner',
+        detail:
+          "The document carries a signature from the owner's address over its canonical JSON, checked in this browser. It does not show that the content is current; the on-chain check above does that.",
+      }
+    case 'invalid':
+      return {
+        status,
+        title: 'Signature does not match',
+        detail: 'The owner signature does not verify against this content. It was changed after signing, or the signature is malformed.',
+      }
+    case 'mismatch':
+      return {
+        status,
+        title: 'Signed by a different key',
+        detail: "The signature comes from a key other than this folder's owner address. Do not treat the content as the owner's.",
+      }
+    case 'unchecked':
+      return {
+        status,
+        title: 'Signature not checked',
+        detail: 'This browser cannot verify ed25519 signatures, so the owner signature was not checked.',
+      }
+  }
 }
 
 export const describeVerification = (verification: Verification): { title: string; detail: string } => {
@@ -38,5 +80,6 @@ export const portfolioVerdict = (portfolio: PublicPortfolio): PortfolioVerdict =
     status: portfolio.verification.status,
     title,
     detail,
+    signature: describeSignature(portfolio.signature),
   }
 }

@@ -1,8 +1,28 @@
 import { ExternalLink, Identifier } from '@/components/ui'
 import { env } from '@/config/env'
 import { explorerLinks } from '@/services'
+import type { PortfolioSignatureStatus } from '@/services/ipfs/portfolioSignature'
 import type { Verification } from '../hooks/usePublicPortfolio'
-import { describeVerification } from '../verdict'
+import { describeSignature, describeVerification } from '../verdict'
+
+interface SignatureNoticeProps {
+  status: PortfolioSignatureStatus
+}
+
+/** Owner-signature notice, kept apart from the on-chain badge. Renders nothing for unsigned (legacy) documents. */
+export const SignatureNotice = ({ status }: SignatureNoticeProps) => {
+  const verdict = describeSignature(status)
+  if (!verdict) return null
+  return (
+    <aside
+      className={`verification verification--${verdict.status === 'valid' ? 'verified' : 'warning'}`}
+      aria-label="Owner signature"
+    >
+      <p className="verification__title">{verdict.title}</p>
+      <p>{verdict.detail}</p>
+    </aside>
+  )
+}
 
 interface VerificationBadgeProps {
   owner: string

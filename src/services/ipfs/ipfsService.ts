@@ -1,8 +1,9 @@
 import { env } from '@/config/env'
 import { knownTemplateMetadata } from '@/data/knownTemplateMetadata'
+import { isPortfolioContent, type PortfolioContent } from '@/schemas/portfolioContent'
 import { apiClient } from '@/services/http/client'
 import { toApiError } from '@/services/http/errors'
-import type { PortfolioContent, Template, TemplateMetadata } from '@/types'
+import type { Template, TemplateMetadata } from '@/types'
 import { canonicalizeJson } from './canonicalJson'
 import { cidCache } from './cidCache'
 import { cidFromIpfsUri, computeRawCidV1, isRawCidV1, isValidContractCid } from './cid'
@@ -49,29 +50,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string')
 
-const isStringRecord = (value: unknown): value is Record<string, string> =>
-  isRecord(value) && Object.values(value).every((item) => typeof item === 'string')
-
 const invalidShape = (what: string): never => {
   throw new IpfsError(`The document is not a valid ${what}.`, 'invalid_shape')
-}
-
-/** Structural guard for a portfolio document pinned to IPFS. */
-export const isPortfolioContent = (value: unknown): value is PortfolioContent => {
-  if (!isRecord(value)) return false
-  return (
-    value.schema_version === 1 &&
-    typeof value.folder === 'string' &&
-    typeof value.template_id === 'number' &&
-    Number.isInteger(value.template_id) &&
-    typeof value.name === 'string' &&
-    typeof value.headline === 'string' &&
-    typeof value.bio === 'string' &&
-    isStringArray(value.skills) &&
-    isStringArray(value.links) &&
-    isStringRecord(value.sections) &&
-    typeof value.updated_at === 'string'
-  )
 }
 
 /** Structural guard for a template metadata document pinned at `metadataUri`. */

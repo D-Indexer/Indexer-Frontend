@@ -13,6 +13,7 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:mutation": "stryker run",
+    "schema:portfolio": "UPDATE_PORTFOLIO_SCHEMA=1 vitest run src/schemas/portfolioContent.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

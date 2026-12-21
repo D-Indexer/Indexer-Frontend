@@ -52,7 +52,8 @@ export const buildDiagnostics = (context: DiagnosticsContext): DiagnosticsBundle
       version: appVersion,
       mode: import.meta.env.MODE,
       userAgent: typeof navigator === 'undefined' ? 'unknown' : navigator.userAgent,
-      url: typeof window === 'undefined' ? 'unknown' : window.location.href,
+      // Fragment dropped: share links carry private-section keys in `#k=…`.
+      url: typeof window === 'undefined' ? 'unknown' : `${window.location.origin}${window.location.pathname}${window.location.search}`,
     },
     config: {
       apiUrl: env.apiUrl,

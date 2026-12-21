@@ -3,10 +3,13 @@ import { useLoaderData, useParams } from 'react-router-dom'
 import { AsyncContent, Card, ExternalLink } from '@/components/ui'
 import {
   DivergenceNotice,
+  mergePrivateSections,
   OwnerToolbar,
   PortfolioView,
   PrintFooter,
   PublicActions,
+  SignatureNotice,
+  usePrivateSections,
   usePublicPortfolio,
   VerificationBadge,
 } from '@/features/public-portfolio'
@@ -25,6 +28,7 @@ export const PublicPortfolioPage = () => {
   const error = loaderData !== undefined ? null : hookResult.error
   const loading = loaderData !== undefined ? false : hookResult.loading
   const refetch = hookResult.refetch
+  const privateSections = usePrivateSections(data?.content)
 
   useEffect(() => {
     const name = data?.content ? sanitizeDisplayText(data.content.name, 120) : sanitizeDisplayText(folderName, 120)
@@ -50,11 +54,25 @@ export const PublicPortfolioPage = () => {
               proof={portfolio.cid ? { cid: portfolio.cid, owner: portfolio.folder.owner, verification: portfolio.verification } : undefined}
             />
             <VerificationBadge owner={portfolio.folder.owner} verification={portfolio.verification} />
+            <SignatureNotice status={portfolio.signature} />
             <DivergenceNotice divergence={portfolio.divergence} />
             {portfolio.content ? (
               <>
+                {privateSections.status === 'locked' ? (
+                  <div className="notice notice--stack" role="status">
+                    <p>This portfolio has private sections. Open the link the owner shared with you to view them.</p>
+                  </div>
+                ) : null}
+                {privateSections.status === 'failed' ? (
+                  <div className="notice notice--warning notice--stack" role="alert">
+                    <p>{privateSections.message} The owner may have rotated the key; ask them for a new link.</p>
+                  </div>
+                ) : null}
                 <Card>
-                  <PortfolioView content={portfolio.content} templateId={portfolio.templateId} />
+                  <PortfolioView
+                    content={mergePrivateSections(portfolio.content, privateSections)}
+                    templateId={portfolio.templateId}
+                  />
                 </Card>
                 {portfolio.cid ? (
                   <PrintFooter
