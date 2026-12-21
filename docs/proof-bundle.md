@@ -38,4 +38,7 @@ version and required fields, that `verify_portfolio` was true, that `cid` equals
 that SHA-256 of the decoded content reproduces the raw CIDv1. It returns `{ valid, errors }`. To confirm the CID is
 still the current one, call `get_portfolio(owner)` on `contract` yourself.
 
+If the content carries an owner `signature`, it is inside `contentBase64`, so the bundle also proves who signed it.
+[Owner-signed portfolio documents](portfolio-signature.md) describes the signed bytes and how to check them offline.
+
 Changing the schema requires a new `version` and a new section here.
