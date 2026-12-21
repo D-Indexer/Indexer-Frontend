@@ -40,6 +40,8 @@ export interface WalletProvider {
   restore: () => Promise<WalletSnapshot | null>
   getNetwork: () => Promise<WalletNetwork>
   signTransaction: (xdr: string, address: string, networkPassphrase: string) => Promise<string>
+  /** SEP-53 message signing; absent on wallets that cannot sign arbitrary messages. */
+  signMessage?: (message: string, address: string) => Promise<string>
   /** Polls the wallet for account/network switches. Returns a stop function. */
   watch: (onChange: (snapshot: WalletSnapshot) => void, intervalMs?: number) => () => void
 }
