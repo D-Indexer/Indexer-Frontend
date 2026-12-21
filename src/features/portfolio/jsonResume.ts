@@ -1,4 +1,4 @@
-import type { TemplateWithMetadata } from '@/types'
+import type { Position, Study, TemplateWithMetadata } from '@/types'
 
 export interface JsonResumeMappedValues {
   name: string
@@ -94,6 +94,74 @@ export const fromJsonResume = (doc: unknown, template: TemplateWithMetadata | nu
     sections,
   }
 }
+
+/** JSON Resume `work[]` entry (https://jsonresume.org/schema). `endDate` absent means current. */
+export interface JsonResumeWork {
+  name?: string
+  position?: string
+  url?: string
+  startDate?: string
+  endDate?: string
+  summary?: string
+}
+
+/** JSON Resume `education[]` entry. */
+export interface JsonResumeEducation {
+  institution?: string
+  url?: string
+  area?: string
+  studyType?: string
+  startDate?: string
+  endDate?: string
+}
+
+/** JSON Resume `work` → structured experience. Missing dates become `''`, which validation then reports. */
+export const positionsFromJsonResume = (work: unknown): Position[] => {
+  if (!Array.isArray(work)) return []
+  return work.filter(isRecord).map((entry) => ({
+    company: text(entry.name),
+    title: text(entry.position),
+    startDate: text(entry.startDate),
+    ...(text(entry.endDate) ? { endDate: text(entry.endDate) } : {}),
+    ...(text(entry.summary) ? { summary: text(entry.summary) } : {}),
+    ...(text(entry.url) ? { url: text(entry.url) } : {}),
+  }))
+}
+
+/** Structured experience → JSON Resume `work`. Empty optional fields are omitted; `employmentType` has no JSON Resume equivalent and is dropped. */
+export const positionsToJsonResume = (positions: Position[]): JsonResumeWork[] =>
+  positions.map((position) => ({
+    name: position.company,
+    position: position.title,
+    startDate: position.startDate,
+    ...(position.endDate ? { endDate: position.endDate } : {}),
+    ...(position.summary ? { summary: position.summary } : {}),
+    ...(position.url ? { url: position.url } : {}),
+  }))
+
+/** JSON Resume `education` → structured education. */
+export const studiesFromJsonResume = (education: unknown): Study[] => {
+  if (!Array.isArray(education)) return []
+  return education.filter(isRecord).map((entry) => ({
+    institution: text(entry.institution),
+    startDate: text(entry.startDate),
+    ...(text(entry.endDate) ? { endDate: text(entry.endDate) } : {}),
+    ...(text(entry.studyType) ? { studyType: text(entry.studyType) } : {}),
+    ...(text(entry.area) ? { area: text(entry.area) } : {}),
+    ...(text(entry.url) ? { url: text(entry.url) } : {}),
+  }))
+}
+
+/** Structured education → JSON Resume `education`. */
+export const studiesToJsonResume = (studies: Study[]): JsonResumeEducation[] =>
+  studies.map((study) => ({
+    institution: study.institution,
+    startDate: study.startDate,
+    ...(study.endDate ? { endDate: study.endDate } : {}),
+    ...(study.studyType ? { studyType: study.studyType } : {}),
+    ...(study.area ? { area: study.area } : {}),
+    ...(study.url ? { url: study.url } : {}),
+  }))
 
 /** Parses and minimally validates a JSON Resume document for the import preview. */
 export const parseJsonResume = (textDocument: string): unknown => {

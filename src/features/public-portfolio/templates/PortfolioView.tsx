@@ -1,7 +1,8 @@
 import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react'
 import { LoadingState } from '@/components/ui'
-import type { PortfolioContent } from '@/types'
-import { humanizeField, sanitizeDisplayText } from '@/utils/format'
+import type { PortfolioContent, Position, Study } from '@/types'
+import { formatDuration, formatPartialDate, humanizeField, sanitizeDisplayText } from '@/utils/format'
+import { durationInMonths, parsePartialDate, sortTimeline } from '@/utils/timeline'
 
 interface ViewProps {
   content: PortfolioContent
@@ -59,6 +60,83 @@ const Sections = ({ content, sections, only }: { content: PortfolioContent; only
   </>
 )
 
+/** A `<time>` with a machine-readable `datetime`; unparseable IPFS input renders as plain text. */
+const DateTime = ({ value }: { value: string }) =>
+  parsePartialDate(value) ? (
+    <time dateTime={value}>{formatPartialDate(value)}</time>
+  ) : (
+    <Text value={value} />
+  )
+
+interface TimelineItem {
+  heading: string
+  subheading?: string
+  startDate: string
+  endDate?: string
+  summary?: string
+}
+
+/** Reverse-chronological `<ol>` of dated entries (work history or education). */
+const Timeline = ({ items, label }: { items: TimelineItem[]; label: string }) => {
+  if (items.length === 0) return null
+  return (
+    <section className="portfolio__section" aria-label={label}>
+      <h2>{label}</h2>
+      <ol className="portfolio__timeline">
+        {sortTimeline(items).map((item, index) => {
+          const months = durationInMonths(item)
+          return (
+            <li key={index}>
+              <h3>
+                <Text value={item.heading} />
+              </h3>
+              {item.subheading ? (
+                <p className="muted">
+                  <Text value={item.subheading} />
+                </p>
+              ) : null}
+              <p className="muted">
+                <DateTime value={item.startDate} /> – {item.endDate === undefined ? 'Present' : <DateTime value={item.endDate} />}
+                {months !== null ? ` · ${formatDuration(months)}` : null}
+              </p>
+              {item.summary ? (
+                <p className="portfolio__prose">
+                  <Text value={item.summary} />
+                </p>
+              ) : null}
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+const Experience = ({ positions = [] }: { positions?: Position[] }) => (
+  <Timeline
+    label="Experience"
+    items={positions.map((position) => ({
+      heading: position.title,
+      subheading: position.company,
+      startDate: position.startDate,
+      endDate: position.endDate,
+      summary: position.summary,
+    }))}
+  />
+)
+
+const Education = ({ studies = [] }: { studies?: Study[] }) => (
+  <Timeline
+    label="Education"
+    items={studies.map((study) => ({
+      heading: study.institution,
+      subheading: [study.studyType, study.area].filter(Boolean).join(', ') || undefined,
+      startDate: study.startDate,
+      endDate: study.endDate,
+    }))}
+  />
+)
+
 const Header = ({ content }: ViewProps) => (
   <header className="portfolio__header">
     <h1>
@@ -84,6 +162,8 @@ const DeveloperView = ({ content }: ViewProps) => (
     </p>
     <Skills skills={content.skills} />
     <Sections sections={content.sections} />
+    <Experience positions={content.experience} />
+    <Education studies={content.education} />
     <Links content={content} />
   </article>
 )
@@ -98,6 +178,8 @@ const DesignerView = ({ content }: ViewProps) => (
     <div className="portfolio__grid">
       <Sections content={content} sections={content.sections} />
     </div>
+    <Experience positions={content.experience} />
+    <Education studies={content.education} />
     <Skills label="Tools and skills" skills={content.skills} />
     <Links content={content} />
   </article>
@@ -113,6 +195,8 @@ const OperationsView = ({ content }: ViewProps) => (
           <Text value={content.bio} />
         </p>
         <Sections sections={content.sections} only={['experience', 'references']} />
+        <Experience positions={content.experience} />
+        <Education studies={content.education} />
       </div>
       <div>
         <Skills skills={content.skills} />

@@ -1,3 +1,5 @@
+import { parsePartialDate, type PartialDateParts } from './timeline'
+
 export const formatDate = (value: string) => {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) {
@@ -53,4 +55,43 @@ export const asciiHostname = (href: string): string | null => {
 export const humanizeField = (field: string) => {
   const words = field.replace(/[_-]+/g, ' ').trim()
   return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+const PARTIAL_DATE_FORMAT: Record<PartialDateParts['precision'], Intl.DateTimeFormatOptions> = {
+  year: { year: 'numeric' },
+  month: { year: 'numeric', month: 'short' },
+  day: { dateStyle: 'medium' },
+}
+
+/**
+ * Locale-aware display of an ISO 8601 partial date (`2021` → `2021`, `2021-03` → `Mar 2021`).
+ * Formatted in UTC so the calendar day never shifts with the viewer's timezone. Unparseable input is returned unchanged.
+ */
+export const formatPartialDate = (value: string, locale?: string): string => {
+  const parts = parsePartialDate(value)
+  if (!parts) return value
+  const date = new Date(0)
+  date.setUTCFullYear(parts.year, (parts.month ?? 1) - 1, parts.day ?? 1)
+  return new Intl.DateTimeFormat(locale, { ...PARTIAL_DATE_FORMAT[parts.precision], timeZone: 'UTC' }).format(date)
+}
+
+/** `Mar 2019 – Present`. `endDate` absent renders `presentLabel`. */
+export const formatDateRange = (
+  startDate: string,
+  endDate: string | undefined,
+  { locale, presentLabel = 'Present' }: { locale?: string; presentLabel?: string } = {},
+): string => {
+  const end = endDate === undefined ? presentLabel : formatPartialDate(endDate, locale)
+  return `${formatPartialDate(startDate, locale)} – ${end}`
+}
+
+/** `2 yrs 3 mos`, `1 yr`, `4 mos`. Digits follow `locale`; unit labels are English. */
+export const formatDuration = (totalMonths: number, locale?: string): string => {
+  const numbers = new Intl.NumberFormat(locale)
+  const years = Math.floor(totalMonths / 12)
+  const months = totalMonths % 12
+  const parts: string[] = []
+  if (years > 0) parts.push(`${numbers.format(years)} ${years === 1 ? 'yr' : 'yrs'}`)
+  if (months > 0 || years === 0) parts.push(`${numbers.format(months)} ${months === 1 ? 'mo' : 'mos'}`)
+  return parts.join(' ')
 }
