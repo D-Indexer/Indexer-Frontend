@@ -1,0 +1,76 @@
+# CODEOWNERS — review routing for D-Indexer/Indexer-Frontend
+#
+# GitHub reads the last matching pattern, so order matters: broad defaults first,
+# then trust-boundary paths, then narrower overrides.
+#
+# Teams referenced here must exist in the D-Indexer org (maintainer action):
+#   @D-Indexer/security-reviewers  signing, IPFS verification, config, workflows, headers
+#   @D-Indexer/ui-reviewers        UI primitives, layouts, styles
+#   @D-Indexer/docs-reviewers      docs, README, CHANGELOG
+#
+# Every file under src/ must be owned; `node scripts/check-codeowners.mjs` enforces it.
+
+# Default owner for anything not matched below.
+* @D-Indexer/maintainers
+
+# --- Trust boundaries: mandatory security review -------------------------------------------
+/src/services/stellar/ @D-Indexer/security-reviewers
+/src/services/ipfs/ @D-Indexer/security-reviewers
+/src/services/http/ @D-Indexer/security-reviewers
+/src/services/folders/ @D-Indexer/security-reviewers
+/src/services/portfolio/ @D-Indexer/security-reviewers
+/src/services/templates/ @D-Indexer/security-reviewers
+/src/services/storage/ @D-Indexer/security-reviewers
+/src/services/errors/ @D-Indexer/security-reviewers
+/src/services/diagnostics/ @D-Indexer/security-reviewers
+/src/services/rum/ @D-Indexer/security-reviewers
+/src/services/context/ @D-Indexer/security-reviewers
+/src/services/data/ @D-Indexer/security-reviewers
+/src/features/transactions/ @D-Indexer/security-reviewers
+/src/features/wallet/ @D-Indexer/security-reviewers
+/src/features/public-portfolio/ @D-Indexer/security-reviewers
+/src/embed/ @D-Indexer/security-reviewers
+/src/config/ @D-Indexer/security-reviewers
+/src/store/ @D-Indexer/security-reviewers
+/src/utils/ @D-Indexer/security-reviewers
+/src/types/ @D-Indexer/security-reviewers
+/src/constants/ @D-Indexer/security-reviewers
+/src/data/ @D-Indexer/security-reviewers
+/src/hooks/ @D-Indexer/security-reviewers
+/src/app/ @D-Indexer/security-reviewers
+/src/services/ @D-Indexer/security-reviewers
+/src/App.tsx @D-Indexer/security-reviewers
+/src/main.tsx @D-Indexer/security-reviewers
+
+# Build, config and CI supply chain.
+/.github/ @D-Indexer/security-reviewers
+/.github/workflows/ @D-Indexer/security-reviewers
+/.github/CODEOWNERS @D-Indexer/security-reviewers
+/scripts/ @D-Indexer/security-reviewers
+/package.json @D-Indexer/security-reviewers
+/package-lock.json @D-Indexer/security-reviewers
+/contract.lock.json @D-Indexer/security-reviewers
+/.env.example @D-Indexer/security-reviewers
+/.gitleaks.toml @D-Indexer/security-reviewers
+/vite.config.ts @D-Indexer/security-reviewers
+/vite.embed.config.ts @D-Indexer/security-reviewers
+/tsconfig.json @D-Indexer/security-reviewers
+/tsconfig.node.json @D-Indexer/security-reviewers
+/index.html @D-Indexer/security-reviewers
+/public/ @D-Indexer/security-reviewers
+
+# --- UI ------------------------------------------------------------------------------------
+/src/components/ @D-Indexer/ui-reviewers
+/src/layouts/ @D-Indexer/ui-reviewers
+/src/styles/ @D-Indexer/ui-reviewers
+/src/pages/ @D-Indexer/ui-reviewers
+/src/features/ @D-Indexer/ui-reviewers
+/src/testing/ @D-Indexer/ui-reviewers
+/src/storybook/ @D-Indexer/ui-reviewers
+
+# --- Docs ----------------------------------------------------------------------------------
+/docs/ @D-Indexer/docs-reviewers
+/README.md @D-Indexer/docs-reviewers
+/CHANGELOG.md @D-Indexer/docs-reviewers
+/CONTRIBUTING.md @D-Indexer/docs-reviewers
+/SECURITY.md @D-Indexer/docs-reviewers
