@@ -34,8 +34,13 @@ const ContractIdentity = ({ method }: { method: string }) => {
           <span className="mono">{method}</span>
         </p>
         <p className="small">
-          <ExternalLink href={explorerLinks.contract(contractId)}>View contract on stellar.expert</ExternalLink>{' '}
-          · <ExternalLink href={CONTRACT_VERIFICATION_DOCS_URL}>How to verify a contract ID</ExternalLink>
+          {explorerLinks.hasExplorer() ? (
+            <>
+              <ExternalLink href={explorerLinks.contract(contractId)}>View contract on stellar.expert</ExternalLink>{' '}
+              ·{' '}
+            </>
+          ) : null}
+          <ExternalLink href={CONTRACT_VERIFICATION_DOCS_URL}>How to verify a contract ID</ExternalLink>
         </p>
       </div>
     </div>
@@ -46,8 +51,8 @@ const ContractIdentity = ({ method }: { method: string }) => {
 export const TxStatus = ({ error, hash, stage, successMessage, prepared }: TxStatusProps) => {
   const hashLink = hash ? (
     <p>
-      Transaction: <Identifier label="Transaction hash" value={hash} href={explorerLinks.transaction(hash)} visible={8} /> on
-      stellar.expert
+      Transaction: <Identifier label="Transaction hash" value={hash} href={explorerLinks.transaction(hash)} visible={8} />
+      {explorerLinks.hasExplorer() ? ' on stellar.expert' : null}
     </p>
   ) : null
 

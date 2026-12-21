@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { freighterWallet, type WalletSnapshot } from '@/services/stellar/freighterWallet'
-import { isTestnetPassphrase } from '@/services/stellar/network'
+import { isExpectedPassphrase } from '@/services/stellar/network'
 import { walletSync } from '@/services/stellar/walletSync'
 
 const REMEMBER_KEY = 'folder.wallet.connected'
@@ -73,5 +73,5 @@ export const useWalletStore = create<WalletState>((set) => ({
 
 walletSync.listen((message) => useWalletStore.getState().applyRemote(message))
 
-export const selectIsTestnet = (state: Pick<WalletState, 'networkPassphrase'>) =>
-  isTestnetPassphrase(state.networkPassphrase)
+export const selectIsExpectedNetwork = (state: Pick<WalletState, 'networkPassphrase'>) =>
+  isExpectedPassphrase(state.networkPassphrase)

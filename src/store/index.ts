@@ -1,2 +1,2 @@
-export { selectIsTestnet, useWalletStore } from './walletStore'
+export { selectIsExpectedNetwork, useWalletStore } from './walletStore'
 export type { WalletStatus } from './walletStore'

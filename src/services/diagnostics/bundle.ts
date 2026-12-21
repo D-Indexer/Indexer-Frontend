@@ -1,5 +1,5 @@
 import { env } from '@/config/env'
-import { isTestnetPassphrase } from '@/services/stellar/network'
+import { isExpectedPassphrase } from '@/services/stellar/network'
 import { useWalletStore } from '@/store'
 import { getServiceEvents } from './eventLog'
 
@@ -74,7 +74,7 @@ export const buildDiagnostics = (context: DiagnosticsContext): DiagnosticsBundle
       stellarNetwork: env.stellarNetwork,
       sorobanRpcUrl: env.sorobanRpcUrl,
       walletNetwork: wallet.network,
-      walletOnTestnet: wallet.networkPassphrase ? isTestnetPassphrase(wallet.networkPassphrase) : null,
+      walletOnConfiguredNetwork: wallet.networkPassphrase ? isExpectedPassphrase(wallet.networkPassphrase) : null,
     },
     error: context.error
       ? {

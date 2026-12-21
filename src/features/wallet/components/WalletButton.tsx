@@ -2,11 +2,14 @@ import { useEffect } from 'react'
 import { Button, Identifier } from '@/components/ui'
 import { env } from '@/config/env'
 import { explorerLinks, freighterWallet } from '@/services'
-import { selectIsTestnet, useWalletStore } from '@/store'
+import { isDemoMode } from '@/services/data/dataSourceFactory'
+import { selectIsExpectedNetwork, useWalletStore } from '@/store'
+import { NETWORKS } from '@/config/networks'
 
 export const WalletButton = () => {
   const { address, connect, disconnect, error, network, restore, status, update } = useWalletStore()
-  const isTestnet = useWalletStore(selectIsTestnet)
+  const onExpectedNetwork = useWalletStore(selectIsExpectedNetwork)
+  const expectedLabel = NETWORKS[env.stellarNetwork].label
 
   useEffect(() => {
     if (!isDemoMode()) void restore()
@@ -24,8 +27,8 @@ export const WalletButton = () => {
   if (status === 'connected' && address) {
     return (
       <div className="wallet" aria-label="Connected wallet">
-        <span className={isTestnet ? 'wallet__network' : 'wallet__network wallet__network--wrong'}>
-          {isTestnet ? 'Testnet' : `${network ?? 'Unknown'} (switch to Testnet)`}
+        <span className={onExpectedNetwork ? 'wallet__network' : 'wallet__network wallet__network--wrong'}>
+          {onExpectedNetwork ? expectedLabel : `${network ?? 'Unknown'} (switch to ${expectedLabel})`}
         </span>
         <Identifier className="wallet__address" label="Wallet address" value={address} href={explorerLinks.account(address)} />
         <Button type="button" variant="secondary" onClick={disconnect}>

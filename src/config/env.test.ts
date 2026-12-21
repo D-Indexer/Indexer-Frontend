@@ -10,16 +10,54 @@ describe('parseEnv', () => {
     expect(config).toEqual({
       apiUrl: 'http://localhost:3000',
       demoMode: false,
+      errorReportingDsn: '',
       explorer: 'stellar.expert',
       folderContractId: CONTRACT,
-      ipfsGatewayUrl: 'https://ipfs.io/ipfs',
       ipfsDevKuboApi: '',
+      ipfsGatewayUrl: 'https://ipfs.io/ipfs',
+      ipfsMaxConcurrency: 4,
       ipfsSubdomainGateway: '',
-      ipfsTrustless: false,
+      rumEndpoint: '',
+      rumSampleRate: 1,
       sorobanRpcUrl: 'https://soroban-testnet.stellar.org',
       sorobanRpcUrls: ['https://soroban-testnet.stellar.org'],
+      sponsorEnabled: false,
       stellarNetwork: 'testnet',
+      stellarNetworkPassphrase: 'Test SDF Network ; September 2015',
+      webAuthEndpoint: '',
+      webAuthSigningKey: '',
     })
+  })
+
+  it('applies the futurenet defaults when VITE_STELLAR_NETWORK=futurenet', () => {
+    const { config, errors } = parseEnv({ VITE_API_URL: 'http://localhost:3000', VITE_FOLDER_CONTRACT_ID: CONTRACT, VITE_STELLAR_NETWORK: 'futurenet' })
+    expect(errors).toEqual([])
+    expect(config.sorobanRpcUrl).toBe('https://rpc-futurenet.stellar.org')
+    expect(config.explorer).toBe('stellar.expert')
+  })
+
+  it('accepts standalone with the Quickstart defaults and no explorer', () => {
+    const { config, errors } = parseEnv({ VITE_API_URL: 'http://localhost:3000', VITE_FOLDER_CONTRACT_ID: CONTRACT, VITE_STELLAR_NETWORK: 'standalone' })
+    expect(errors).toEqual([])
+    expect(config.stellarNetwork).toBe('standalone')
+    expect(config.stellarNetworkPassphrase).toBe('Standalone Network ; February 2017')
+    expect(config.sorobanRpcUrl).toBe('http://localhost:8000/soroban/rpc')
+    expect(config.explorer).toBe('none')
+  })
+
+  it('accepts a custom passphrase only on standalone', () => {
+    const base = { VITE_API_URL: 'http://localhost:3000', VITE_FOLDER_CONTRACT_ID: CONTRACT }
+    const standalone = parseEnv({ ...base, VITE_STELLAR_NETWORK: 'standalone', VITE_STELLAR_NETWORK_PASSPHRASE: 'My Local Net ; 2026' })
+    expect(standalone.errors).toEqual([])
+    expect(standalone.config.stellarNetworkPassphrase).toBe('My Local Net ; 2026')
+
+    const testnet = parseEnv({ ...base, VITE_STELLAR_NETWORK_PASSPHRASE: 'My Local Net ; 2026' })
+    expect(testnet.errors.map((issue) => issue.variable)).toEqual(['VITE_STELLAR_NETWORK_PASSPHRASE'])
+  })
+
+  it('refuses standalone in production builds', () => {
+    const { errors } = parseEnv({ VITE_API_URL: 'http://localhost:3000', VITE_FOLDER_CONTRACT_ID: CONTRACT, VITE_STELLAR_NETWORK: 'standalone', PROD: true })
+    expect(errors.map((issue) => issue.variable)).toEqual(['VITE_STELLAR_NETWORK'])
   })
 
   it('reports every missing required variable', () => {
