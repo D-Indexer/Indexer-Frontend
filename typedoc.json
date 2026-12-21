@@ -3,7 +3,7 @@
   "name": "Indexer Frontend API",
   "entryPoints": ["src/services/index.ts", "src/hooks/index.ts", "src/types/index.ts"],
   "entryPointStrategy": "expand",
-  "tsconfig": "tsconfig.json",
+  "tsconfig": "tsconfig.app.json",
   "out": "docs/api",
   "readme": "none",
   "excludePrivate": true,

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "index.html",
+    "src/main.tsx",
+    "src/embed/verifyFolder.ts",
+    "src/embed/folder-verify.ts",
+    "src/services/ipfs/cid.worker.ts",
+    "scripts/*.mjs",
+    "vite.config.ts",
+    "vite.embed.config.ts",
+    "playwright.config.ts",
+    "stryker.config.json",
+    ".storybook/main.ts",
+    ".storybook/preview.tsx",
+    "src/testing/setup.ts",
+    "src/testing/renderWithServices.tsx",
+    "src/testing/fixtures.ts",
+    "src/testing/axe.ts",
+    "src/storybook/fakes.ts"
+  ],
+  "project": ["src/**/*.{ts,tsx}", "scripts/*.mjs", "*.config.{ts,js,cjs,mjs}"],
+  "ignore": ["dist/**", "coverage/**", "src/data/fixtures/**"],
+  "ignoreDependencies": [
+    "@commitlint/cli",
+    "@commitlint/config-conventional",
+    "@stryker-mutator/core",
+    "@stryker-mutator/vitest-runner",
+    "@testing-library/jest-dom",
+    "@testing-library/user-event",
+    "@vitest/coverage-v8",
+    "axe-core",
+    "eslint-plugin-jsdoc",
+    "lint-staged",
+    "prettier",
+    "simple-git-hooks",
+    "vite-plugin-pwa"
+  ],
+  "ignoreExportsUsedInFile": true,
+  "vitest": {
+    "entry": ["src/**/*.test.{ts,tsx}", "src/testing/setup.ts"]
+  },
+  "playwright": {
+    "entry": ["e2e/**/*.spec.ts", "playwright.config.ts"]
+  }
+}

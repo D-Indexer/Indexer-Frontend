@@ -13,7 +13,9 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:mutation": "stryker run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc -b",
+    "deadcode": "knip",
+    "lint:root": "node scripts/check-root-files.mjs"
   },
   "dependencies": {
     "@ipld/car": "^5.4.0",
@@ -46,6 +48,7 @@
     "eslint": "^8.55.0",
     "eslint-plugin-jsdoc": "^46.9.0",
     "jsdom": "^26.1.0",
+    "knip": "^5.33.0",
     "lint-staged": "^15.2.0",
     "prettier": "^3.2.0",
     "simple-git-hooks": "^2.11.0",
