@@ -5,11 +5,15 @@ export interface ExplorerProvider {
   transaction(hash: string, network?: string): string | null
 }
 
+/** Soroban contract-account strkey: `C` followed by 55 base32 characters. */
+const isContractAddress = (address: string) => /^C[A-Z2-7]{55}$/.test(address)
+
 export class StellarExpertExplorer implements ExplorerProvider {
   name = 'stellar.expert'
 
   account(address: string, network = 'testnet'): string {
-    return `https://stellar.expert/explorer/${network}/account/${address}`
+    const kind = isContractAddress(address) ? 'contract' : 'account'
+    return `https://stellar.expert/explorer/${network}/${kind}/${address}`
   }
 
   contract(contractId: string, network = 'testnet'): string {
@@ -26,7 +30,8 @@ export class StellarChainExplorer implements ExplorerProvider {
 
   account(address: string, network = 'testnet'): string {
     const prefix = network === 'testnet' ? 'testnet.' : ''
-    return `https://${prefix}stellarchain.io/address/${address}`
+    const kind = isContractAddress(address) ? 'contract' : 'address'
+    return `https://${prefix}stellarchain.io/${kind}/${address}`
   }
 
   contract(contractId: string, network = 'testnet'): string {

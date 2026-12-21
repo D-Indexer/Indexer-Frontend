@@ -155,7 +155,9 @@ const invalidateOwner = (owner: string) => {
 export const stellarService = {
   getNetworkPassphrase,
   getContractId: () => env.folderContractId,
-  isValidAccountAddress: (address: string) => StrKey.isValidEd25519PublicKey(address),
+  /** Accepts Stellar account (`G…`) and Soroban contract-account (`C…`) strkeys. */
+  isValidAccountAddress: (address: string) =>
+    StrKey.isValidEd25519PublicKey(address) || StrKey.isValidContract(address),
 
   /**
    * Builds, simulates and prepares a Folder contract call, has `sign` sign it (Freighter in the
