@@ -1,8 +1,9 @@
 import { env } from '@/config/env'
 import { knownTemplateMetadata } from '@/data/knownTemplateMetadata'
+import { isPortfolioContent, type PortfolioContent } from '@/schemas/portfolioContent'
 import { apiClient } from '@/services/http/client'
 import { toApiError } from '@/services/http/errors'
-import type { PortfolioContent, Template, TemplateMetadata } from '@/types'
+import type { Template, TemplateMetadata } from '@/types'
 import { canonicalizeJson } from './canonicalJson'
 import { cidCache } from './cidCache'
 import { cidFromIpfsUri, computeRawCidV1, isRawCidV1, isValidContractCid } from './cid'
@@ -49,8 +50,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string')
 
-const isStringRecord = (value: unknown): value is Record<string, string> =>
-  isRecord(value) && Object.values(value).every((item) => typeof item === 'string')
+const isPrivateSectionsEnvelope = (value: unknown): boolean =>
+  isRecord(value) &&
+  value.alg === 'AES-GCM-256' &&
+  typeof value.iv === 'string' &&
+  typeof value.ciphertext === 'string'
 
 const invalidShape = (what: string): never => {
   throw new IpfsError(`The document is not a valid ${what}.`, 'invalid_shape')
@@ -70,6 +74,7 @@ export const isPortfolioContent = (value: unknown): value is PortfolioContent =>
     isStringArray(value.skills) &&
     isStringArray(value.links) &&
     isStringRecord(value.sections) &&
+    (value.private_sections === undefined || isPrivateSectionsEnvelope(value.private_sections)) &&
     typeof value.updated_at === 'string'
   )
 }
