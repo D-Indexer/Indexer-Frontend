@@ -48,7 +48,7 @@ const todayParts = (today: Date): PartialDateParts => ({
 
 export interface TimelineEntry {
   startDate: PartialDate
-  endDate?: PartialDate
+  endDate?: PartialDate | undefined
 }
 
 export type TimelineIssueLevel = 'error' | 'warning'

@@ -16,6 +16,15 @@ describe('formatPartialDate', () => {
   it('returns unparseable input unchanged', () => {
     expect(formatPartialDate('next spring', 'en-US')).toBe('next spring')
   })
+
+  it('keeps the calendar day stable for a bare date', () => {
+    // Formatted in UTC, so the day never slips to the previous one in western timezones.
+    expect(formatPartialDate('2021-01-01', 'en-US')).toBe('Jan 1, 2021')
+  })
+
+  it('treats an impossible day as unparseable', () => {
+    expect(formatPartialDate('2021-02-30', 'en-US')).toBe('2021-02-30')
+  })
 })
 
 describe('formatDateRange', () => {
@@ -36,5 +45,9 @@ describe('formatDuration', () => {
     expect(formatDuration(13, 'en-US')).toBe('1 yr 1 mo')
     expect(formatDuration(4, 'en-US')).toBe('4 mos')
     expect(formatDuration(1, 'en-US')).toBe('1 mo')
+  })
+
+  it('localises digits while keeping English unit labels', () => {
+    expect(formatDuration(27, 'ar-EG')).toBe('٢ yrs ٣ mos')
   })
 })

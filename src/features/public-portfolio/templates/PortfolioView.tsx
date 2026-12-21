@@ -1,11 +1,18 @@
-import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react'
-import { LoadingState } from '@/components/ui'
+import { Component, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
+import { ExternalLink } from '@/components/ui'
+import { Markdown } from '@/components/ui/Markdown'
 import type { PortfolioContent, Position, Study } from '@/types'
 import { formatDuration, formatPartialDate, humanizeField, sanitizeDisplayText } from '@/utils/format'
 import { durationInMonths, parsePartialDate, sortTimeline } from '@/utils/timeline'
+import { GenericLayout } from './layouts/GenericLayout'
 
 interface ViewProps {
   content: PortfolioContent
+}
+
+export interface PortfolioViewProps {
+  content: PortfolioContent
+  templateId: number | null
 }
 
 /** IPFS-sourced text, isolated from surrounding bidi context and stripped of invisible characters. */
@@ -21,7 +28,6 @@ const Links = ({ links }: { links: string[] }) =>
       ))}
     </ul>
   ) : null
-}
 
 const Skills = ({ label = 'Skills', skills }: { label?: string; skills: string[] }) =>
   skills.length > 0 ? (
@@ -37,15 +43,17 @@ const Skills = ({ label = 'Skills', skills }: { label?: string; skills: string[]
     </section>
   ) : null
 
-/** Long-form text: Markdown for new documents, the unchanged plain-text paragraph for older ones. */
+/** Long-form text: Markdown for new documents, the plain-text paragraph for older ones. */
 const Prose = ({ className = '', content, text }: { className?: string; content: Pick<PortfolioContent, 'content_format'>; text: string }) =>
   content.content_format === 'markdown' ? (
-    <Markdown className={`portfolio__prose ${className}`.trim()} source={text} />
+    <Markdown className={`portfolio__prose ${className}`.trim()} source={sanitizeDisplayText(text)} />
   ) : (
-    <p className={`portfolio__prose ${className}`.trim()}>{text}</p>
+    <p className={`portfolio__prose ${className}`.trim()}>
+      <Text value={text} />
+    </p>
   )
 
-const Sections = ({ content, sections, only }: { content: PortfolioContent; only?: string[]; sections: Record<string, string> }) => (
+const Sections = ({ sections, only }: { only?: string[]; sections: Record<string, string> }) => (
   <>
     {Object.entries(sections)
       .filter(([key, value]) => value && (!only || only.includes(key)))
@@ -60,6 +68,22 @@ const Sections = ({ content, sections, only }: { content: PortfolioContent; only
   </>
 )
 
+const Header = ({ content }: ViewProps) => (
+  <header className="portfolio__header">
+    <h1>
+      <Text value={content.name} />
+    </h1>
+    {content.headline ? (
+      <p className="portfolio__headline">
+        <Text value={content.headline} />
+      </p>
+    ) : null}
+    <p className="muted mono">
+      <Text value={content.folder} />
+    </p>
+  </header>
+)
+
 /** A `<time>` with a machine-readable `datetime`; unparseable IPFS input renders as plain text. */
 const DateTime = ({ value }: { value: string }) =>
   parsePartialDate(value) ? (
@@ -70,10 +94,10 @@ const DateTime = ({ value }: { value: string }) =>
 
 interface TimelineItem {
   heading: string
-  subheading?: string
+  subheading?: string | undefined
   startDate: string
-  endDate?: string
-  summary?: string
+  endDate?: string | undefined
+  summary?: string | undefined
 }
 
 /** Reverse-chronological `<ol>` of dated entries (work history or education). */
@@ -137,34 +161,16 @@ const Education = ({ studies = [] }: { studies?: Study[] }) => (
   />
 )
 
-const Header = ({ content }: ViewProps) => (
-  <header className="portfolio__header">
-    <h1>
-      <Text value={content.name} />
-    </h1>
-    {content.headline ? (
-      <p className="portfolio__headline">
-        <Text value={content.headline} />
-      </p>
-    ) : null}
-    <p className="muted mono">
-      <Text value={content.folder} />
-    </p>
-  </header>
-)
-
 /** Template 1, Developer: single page, skills first, then projects and history. */
 const DeveloperView = ({ content }: ViewProps) => (
   <article className="portfolio portfolio--developer">
     <Header content={content} />
-    <p className="portfolio__prose">
-      <Text value={content.bio} />
-    </p>
+    <Prose content={content} text={content.bio} />
     <Skills skills={content.skills} />
     <Sections sections={content.sections} />
     <Experience positions={content.experience} />
     <Education studies={content.education} />
-    <Links content={content} />
+    <Links links={content.links} />
   </article>
 )
 
@@ -172,16 +178,14 @@ const DeveloperView = ({ content }: ViewProps) => (
 const DesignerView = ({ content }: ViewProps) => (
   <article className="portfolio portfolio--designer">
     <Header content={content} />
-    <p className="portfolio__prose portfolio__lead">
-      <Text value={content.bio} />
-    </p>
+    <Prose className="portfolio__lead" content={content} text={content.bio} />
     <div className="portfolio__grid">
-      <Sections content={content} sections={content.sections} />
+      <Sections sections={content.sections} />
     </div>
     <Experience positions={content.experience} />
     <Education studies={content.education} />
     <Skills label="Tools and skills" skills={content.skills} />
-    <Links content={content} />
+    <Links links={content.links} />
   </article>
 )
 
@@ -191,9 +195,7 @@ const OperationsView = ({ content }: ViewProps) => (
     <Header content={content} />
     <div className="portfolio__resume">
       <div>
-        <p className="portfolio__prose">
-          <Text value={content.bio} />
-        </p>
+        <Prose content={content} text={content.bio} />
         <Sections sections={content.sections} only={['experience', 'references']} />
         <Experience positions={content.experience} />
         <Education studies={content.education} />
@@ -201,11 +203,34 @@ const OperationsView = ({ content }: ViewProps) => (
       <div>
         <Skills skills={content.skills} />
         <Sections sections={content.sections} only={['certifications']} />
-        <Links content={content} />
+        <Links links={content.links} />
       </div>
     </div>
   </article>
 )
+
+const VIEWS: Record<number, ComponentType<ViewProps>> = {
+  1: DeveloperView,
+  2: DesignerView,
+  3: OperationsView,
+}
+
+interface TemplateErrorBoundaryProps {
+  children: ReactNode
+  fallbackContent: PortfolioContent
+}
+
+interface TemplateErrorBoundaryState {
+  hasError: boolean
+}
+
+/** Falls back to the generic layout when a template view throws, so one bad document never blanks the page. */
+class TemplateErrorBoundary extends Component<TemplateErrorBoundaryProps, TemplateErrorBoundaryState> {
+  override state: TemplateErrorBoundaryState = { hasError: false }
+
+  static getDerivedStateFromError(): TemplateErrorBoundaryState {
+    return { hasError: true }
+  }
 
   override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('TemplateRenderer error, falling back to GenericLayout:', error, errorInfo)
@@ -219,15 +244,12 @@ const OperationsView = ({ content }: ViewProps) => (
   }
 }
 
-/** Renders portfolio content using the lazy template registry, with fallback to generic layout. */
+/** Renders portfolio content with the view for its template, falling back to the generic layout. */
 export const PortfolioView = ({ content, templateId }: PortfolioViewProps) => {
-  const Renderer = getTemplateRenderer(templateId)
-
+  const View: ComponentType<ViewProps> = (templateId !== null && VIEWS[templateId]) || GenericLayout
   return (
     <TemplateErrorBoundary fallbackContent={content}>
-      <Suspense fallback={<LoadingState label="Loading template layout…" />}>
-        <Renderer content={content} />
-      </Suspense>
+      <View content={content} />
     </TemplateErrorBoundary>
   )
 }
