@@ -19,6 +19,21 @@ Thanks for helping! This guide is short on purpose; the [README](README.md) cove
 
 5. UI changes: include a screenshot, and check keyboard use plus the loading, empty and error states.
 
+## Dependency supply chain
+
+- Installs run with `ignore-scripts=true` (`.npmrc`), so dependency install scripts do not run.
+  Packages that need one are listed with a justification in `scripts/install-script-allowlist.json`.
+  CI runs `node scripts/check-install-scripts.mjs` and fails on any unlisted install script.
+- CI runs `npm audit signatures` after `npm ci` and fails on invalid registry signatures or
+  provenance attestations.
+- **Provenance policy:** a new direct dependency (`dependencies` or `devDependencies`) must have
+  registry signatures and, where the publisher provides it, Sigstore provenance. Check with
+  `npm view <name>@<version> dist.attestations`. If a package has no provenance, add it to the
+  PR description with a justification. Reviewers decide whether to accept it.
+- **Testing the signature gate:** on a scratch branch, change the `integrity` value of one entry
+  in `package-lock.json` to a different, well-formed sha512. CI must fail in `npm ci` (EINTEGRITY)
+  or in `npm audit signatures`. Do not merge the change. Discard the branch afterwards.
+
 ## Git hooks
 
 `npm ci` installs [simple-git-hooks](https://github.com/toplenboren/simple-git-hooks) via the
