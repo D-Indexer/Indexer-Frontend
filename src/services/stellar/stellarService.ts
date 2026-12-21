@@ -222,6 +222,17 @@ export const stellarService = {
     return { latestLedger: latest.sequence, latestLedgerCloseTime: latest.closeTime }
   },
 
+  /** True when `address` already exists on testnet (i.e. has been funded). */
+  accountExists: async (address: string): Promise<boolean> => {
+    try {
+      await getPool().read((server) => server.getAccount(address))
+      return true
+    } catch (error) {
+      if (error instanceof Error && /not found/i.test(error.message)) return false
+      throw error
+    }
+  },
+
   /** Read-only `verify_portfolio(owner)` via simulation; true when a portfolio NFT exists on-chain. */
   verifyPortfolio: async (owner: string): Promise<boolean> => {
     const args = [new Address(owner).toScVal()]

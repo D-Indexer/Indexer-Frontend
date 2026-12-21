@@ -4,6 +4,7 @@ export const appRoutes = {
   templates: '/templates',
   publicByAddress: '/a/:address',
   explore: '/explore',
+  watchlist: '/watchlist',
   publicPortfolio: '/p/:folderName',
   publicPortfolioFor: (folderName: string) => `/p/${encodeURIComponent(folderName)}`,
 } as const
