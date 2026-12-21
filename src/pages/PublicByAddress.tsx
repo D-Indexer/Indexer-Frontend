@@ -19,7 +19,10 @@ export const PublicByAddressPage = () => {
       <PageContainer>
         <div className="empty-state" role="alert">
           <h1 className="page-title">Invalid address</h1>
-          <p>"{address}" is not a valid Stellar account address (it should start with G and be 56 characters).</p>
+          <p>
+            "{address}" is not a valid Stellar address (it should start with G for an account or C for a
+            contract account, and be 56 characters).
+          </p>
         </div>
       </PageContainer>
     )
