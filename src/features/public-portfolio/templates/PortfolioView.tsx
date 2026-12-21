@@ -1,10 +1,12 @@
 import { Component, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
 import { ExternalLink } from '@/components/ui'
 import { Markdown } from '@/components/ui/Markdown'
-import type { PortfolioContent, Position, Study } from '@/types'
+import type { PortfolioContent, Position, Project, Study } from '@/types'
 import { formatDuration, formatPartialDate, humanizeField, sanitizeDisplayText } from '@/utils/format'
+import { isHttpUrl } from '@/utils/validation'
 import { durationInMonths, parsePartialDate, sortTimeline } from '@/utils/timeline'
 import { GenericLayout } from './layouts/GenericLayout'
+import { sectionsWithoutLegacyProjects } from './sections'
 
 interface ViewProps {
   content: PortfolioContent
@@ -161,13 +163,70 @@ const Education = ({ studies = [] }: { studies?: Study[] }) => (
   />
 )
 
+/** Structured project cards (or a plain list). Entries without a usable title or summary are skipped. */
+const Projects = ({ layout, projects }: { layout: 'cards' | 'list'; projects: Project[] | undefined }) => {
+  const items = Array.isArray(projects) ? projects : []
+  if (items.length === 0) return null
+  return (
+    <section className="portfolio__section" aria-label="Projects">
+      <h2>Projects</h2>
+      <ul className={layout === 'cards' ? 'portfolio__cards' : 'portfolio__list'}>
+        {items.map((project, index) => (
+          <li key={index} className="portfolio__card">
+            <h3>
+              <Text value={project.title} />
+            </h3>
+            {project.role ? (
+              <p className="muted">
+                <Text value={project.role} />
+              </p>
+            ) : null}
+            {project.period ? (
+              <p className="muted">
+                <DateTime value={project.period.start} /> –{' '}
+                {project.period.end === undefined ? 'Present' : <DateTime value={project.period.end} />}
+              </p>
+            ) : null}
+            <p className="portfolio__prose">
+              <Text value={project.summary} />
+            </p>
+            {project.tech.length > 0 ? (
+              <ul className="tag-list" aria-label="Technologies">
+                {project.tech.map((tech) => (
+                  <li key={tech}>
+                    <Text value={tech} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {project.links.some((link) => isHttpUrl(link.url)) ? (
+              <ul className="portfolio__links" aria-label="Project links">
+                {project.links
+                  .filter((link) => isHttpUrl(link.url))
+                  .map((link) => (
+                    <li key={link.url}>
+                      <ExternalLink href={link.url}>
+                        <Text value={link.label || link.url} />
+                      </ExternalLink>
+                    </li>
+                  ))}
+              </ul>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** Template 1, Developer: single page, skills first, then projects and history. */
 const DeveloperView = ({ content }: ViewProps) => (
   <article className="portfolio portfolio--developer">
     <Header content={content} />
     <Prose content={content} text={content.bio} />
     <Skills skills={content.skills} />
-    <Sections sections={content.sections} />
+    <Sections sections={sectionsWithoutLegacyProjects(content)} />
+    <Projects layout="cards" projects={content.projects} />
     <Experience positions={content.experience} />
     <Education studies={content.education} />
     <Links links={content.links} />
@@ -180,8 +239,9 @@ const DesignerView = ({ content }: ViewProps) => (
     <Header content={content} />
     <Prose className="portfolio__lead" content={content} text={content.bio} />
     <div className="portfolio__grid">
-      <Sections sections={content.sections} />
+      <Sections sections={sectionsWithoutLegacyProjects(content)} />
     </div>
+    <Projects layout="cards" projects={content.projects} />
     <Experience positions={content.experience} />
     <Education studies={content.education} />
     <Skills label="Tools and skills" skills={content.skills} />
@@ -197,6 +257,7 @@ const OperationsView = ({ content }: ViewProps) => (
       <div>
         <Prose content={content} text={content.bio} />
         <Sections sections={content.sections} only={['experience', 'references']} />
+        <Projects layout="list" projects={content.projects} />
         <Experience positions={content.experience} />
         <Education studies={content.education} />
       </div>

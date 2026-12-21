@@ -4,6 +4,8 @@ import {
   fromJsonResume,
   parseJsonResume,
   positionsFromJsonResume,
+  projectsFromJsonResume,
+  projectsToJsonResume,
   positionsToJsonResume,
   studiesFromJsonResume,
   studiesToJsonResume,
@@ -86,5 +88,45 @@ describe('structured experience and education', () => {
     expect(positionsFromJsonResume({ name: 'nope' })).toEqual([])
     expect(studiesFromJsonResume(undefined)).toEqual([])
     expect(positionsFromJsonResume([null, 'x', { name: 'Hooli' }])).toEqual([{ company: 'Hooli', title: '', startDate: '' }])
+  })
+})
+
+describe('structured projects', () => {
+  const projects = [
+    {
+      name: 'Pied Piper',
+      description: 'Middle-out compression',
+      roles: ['Lead'],
+      keywords: ['Rust', 'WebAssembly'],
+      startDate: '2013-12',
+      endDate: '2014-12',
+      url: 'https://github.com/piedpiper/compression',
+    },
+    { name: 'Hooli Search', description: 'Search index', startDate: '2016' },
+  ]
+
+  it('maps JSON Resume projects into structured projects and back without loss', () => {
+    const structured = projectsFromJsonResume(projects)
+    expect(structured).toEqual([
+      {
+        title: 'Pied Piper',
+        role: 'Lead',
+        period: { start: '2013-12', end: '2014-12' },
+        summary: 'Middle-out compression',
+        tech: ['Rust', 'WebAssembly'],
+        links: [{ kind: 'github', url: 'https://github.com/piedpiper/compression', label: 'Pied Piper' }],
+      },
+      { title: 'Hooli Search', summary: 'Search index', tech: [], links: [], period: { start: '2016' } },
+    ])
+    expect(projectsToJsonResume(structured)).toEqual([
+      projects[0],
+      { name: 'Hooli Search', description: 'Search index', startDate: '2016' },
+    ])
+  })
+
+  it('keeps an ongoing project open-ended and ignores non-array input', () => {
+    const [ongoing] = projectsToJsonResume(projectsFromJsonResume([{ name: 'Open', startDate: '2020' }]))
+    expect(ongoing).not.toHaveProperty('endDate')
+    expect(projectsFromJsonResume({ name: 'nope' })).toEqual([])
   })
 })
