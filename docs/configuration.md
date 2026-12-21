@@ -66,3 +66,8 @@ add_header X-Frame-Options "DENY" always;
 ```
 
 Verify after deploying with `curl -sI https://<host>/ | grep -i -E 'frame-ancestors|x-frame-options'`.
+
+### Trusted Types
+
+`public/_headers` also sends `Content-Security-Policy-Report-Only: require-trusted-types-for 'script'; trusted-types folder-qr-svg`.
+The rollout, the single allowed policy, and the lint rules that ban DOM XSS sinks are in [`docs/trusted-types.md`](trusted-types.md).

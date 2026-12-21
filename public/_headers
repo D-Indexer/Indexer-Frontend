@@ -1,6 +1,9 @@
 # Clickjacking protection for Cloudflare Pages / Netlify-style hosts. Vite copies public/ into dist/.
 # The embeddable <folder-verify> widget is a script (folder-verify.js), not an iframe, so it is not affected.
 # Hosts that cannot set headers (e.g. IPFS gateways) rely on the runtime guard in useWalletGuard (isFramed).
+# Trusted Types (#378) is report-only until a release has no violations; then rename the header to
+# Content-Security-Policy. The only allowed policy is folder-qr-svg. See docs/trusted-types.md.
 /*
   Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy-Report-Only: require-trusted-types-for 'script'; trusted-types folder-qr-svg
   X-Frame-Options: DENY
