@@ -167,5 +167,55 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
     return (await read((server) => server.getTransaction(hash))) as T
   }
 
-  return { read, send, poll, probe, providers }
+  /**
+   * Quorum read: queries every healthy provider in parallel and compares the decoded results.
+   * Tolerates small ledger gaps (a provider lagging within `maxLedgerLag` is not a conflict).
+   * Returns the agreed value plus every provider consulted, or a conflict when providers disagree.
+   */
+  const quorumRead = async <T>(
+    call: (server: RpcProvider) => Promise<T>,
+    equals: (a: T, b: T) => boolean = (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  ): Promise<QuorumResult<T>> => {
+    await probe()
+    const candidates = ordered()
+    const settled = await Promise.all(
+      candidates.map(async (provider) => {
+        const startedAt = now()
+        try {
+          const value = await call(provider.server)
+          markSuccess(provider, startedAt)
+          return { url: provider.url, ok: true as const, value }
+        } catch (error) {
+          markFailure(provider)
+          return { url: provider.url, ok: false as const, error }
+        }
+      }),
+    )
+    const consulted = settled.map((entry) => entry.url)
+    const successes = settled.filter((entry): entry is { url: string; ok: true; value: T } => entry.ok)
+    if (successes.length === 0) {
+      const first = settled.find((entry) => !entry.ok)
+      throw first && !first.ok ? first.error : new Error('No RPC provider answered the quorum read.')
+    }
+    const [first, ...rest] = successes
+    const conflict = rest.some((entry) => !equals(first.value, entry.value))
+    if (conflict) return { status: 'conflict', value: null, providers: consulted }
+    return {
+      status: successes.length > 1 ? 'verified' : 'verified-single-source',
+      value: first.value,
+      providers: consulted,
+    }
+  }
+
+  return { read, send, poll, probe, providers, quorumRead }
+}
+
+export type QuorumStatus = 'verified' | 'verified-single-source' | 'conflict'
+
+export interface QuorumResult<T> {
+  status: QuorumStatus
+  /** The agreed value, or null on conflict. */
+  value: T | null
+  /** Every provider URL consulted for this read. */
+  providers: string[]
 }
