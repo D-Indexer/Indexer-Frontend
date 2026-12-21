@@ -7,7 +7,34 @@ export interface RpcProvider {
   sendTransaction: (tx: unknown) => Promise<unknown>
   getTransaction: (hash: string) => Promise<unknown>
   getLatestLedger: () => Promise<{ sequence: number }>
+  getVersionInfo?: () => Promise<{ protocol?: number; version?: string }>
+  getNetwork?: () => Promise<{ passphrase?: string; protocol?: number }>
 }
+
+/** Protocol range this SDK build is known to speak. */
+export const SUPPORTED_PROTOCOL_MIN = 20
+export const SUPPORTED_PROTOCOL_MAX = 23
+
+export interface ProviderVersionInfo {
+  url: string
+  protocol: number | null
+  rpcVersion: string | null
+  networkPassphrase: string | null
+  supported: boolean
+}
+
+export class ProtocolMismatchError extends Error {
+  constructor(readonly info: ProviderVersionInfo) {
+    super(
+      `Soroban RPC protocol ${info.protocol ?? 'unknown'} is outside the supported range ` +
+        `${SUPPORTED_PROTOCOL_MIN}-${SUPPORTED_PROTOCOL_MAX}. Writes are disabled; reads still work.`,
+    )
+    this.name = 'ProtocolMismatchError'
+  }
+}
+
+export const isProtocolSupported = (protocol: number | null) =>
+  protocol === null || (protocol >= SUPPORTED_PROTOCOL_MIN && protocol <= SUPPORTED_PROTOCOL_MAX)
 
 export interface RpcPoolOptions {
   /** A provider is considered unhealthy for this long after a failed call. */
@@ -30,6 +57,8 @@ interface ProviderState {
   latencyMs: number
   ledger: number
   probedAt: number
+  version: ProviderVersionInfo | null
+  versionAt: number
 }
 
 /** A throttled response (429/503 with Retry-After) is deferred, never marked unhealthy. */
