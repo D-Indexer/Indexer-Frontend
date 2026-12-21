@@ -39,7 +39,13 @@ export class TransactionError extends Error {
 
   constructor(
     message: string,
-    readonly options: { code?: 'unexpected_auth'; contractErrorCode?: number; hash?: string; pending?: boolean } = {},
+    readonly options: {
+      code?: 'unexpected_auth' | 'wallet_changed'
+      contractErrorCode?: number
+      hash?: string
+      pending?: boolean
+      docsAnchor?: string
+    } = {},
   ) {
     super(message)
     this.name = 'TransactionError'
@@ -49,7 +55,7 @@ export class TransactionError extends Error {
 }
 
 const assertNotAborted = (signal?: AbortSignal) => {
-  if (signal?.aborted) throw new TransactionError('Your wallet changed during this action. Nothing was signed.', { code: 'wallet_changed' } as any)
+  if (signal?.aborted) throw new TransactionError('Your wallet changed during this action. Nothing was signed.', { code: 'wallet_changed' })
 }
 
 /** Source for read-only simulations; it never signs or submits anything. */
@@ -170,7 +176,7 @@ export const stellarService = {
     const account = await loadAccount(owner)
     const { simulation, tx } = await simulate(account, write.method, toArgs(owner, write))
     const prepared = rpc.assembleTransaction(tx, simulation).build()
-    const operation = prepared.operations[0] as any
+    const operation = prepared.operations[0]
     if (prepared.operations.length !== 1 || operation?.type !== 'invokeHostFunction') {
       throw new TransactionError('The RPC returned an unexpected transaction operation. Nothing was signed.', { code: 'unexpected_auth' })
     }

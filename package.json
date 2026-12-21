@@ -7,7 +7,7 @@
     "build": "vite build",
     "build:embed": "vite build --config vite.embed.config.ts && node scripts/embed-size.mjs",
     "preview": "vite preview",
-    "lint": "eslint src --ext .ts,.tsx",
+    "lint": "eslint src --ext .ts,.tsx --max-warnings 0",
     "commitlint": "commitlint --edit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
