@@ -28,6 +28,17 @@ const readCommit = () => {
 
 const buildCommit = readCommit()
 
+/**
+ * Cross-origin isolation and a restrictive Permissions-Policy (issue #380). The dev and preview servers
+ * send these; static hosts get the same values from `public/_headers`. Keep the two in sync.
+ * `same-origin` (not `same-origin-allow-popups`) is required for `crossOriginIsolated === true`.
+ */
+const securityHeaders = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'credentialless',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+}
+
 export default defineConfig({
   // Relative asset paths so the bundle works from any gateway path (`/ipfs/<cid>/`).
   base: './',
@@ -45,6 +56,10 @@ export default defineConfig({
   server: {
     // Indexer-Backend listens on 3000 by default, so the dev server uses Vite's default port.
     port: 5173,
+    headers: securityHeaders,
+  },
+  preview: {
+    headers: securityHeaders,
   },
   test: {
     environment: 'jsdom',

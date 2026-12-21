@@ -58,6 +58,27 @@ In tests:
   `fetch` of JSON only.
 - The browser holds no secrets; uploads go through the backend.
 
+## Cross-origin isolation and Permissions-Policy
+
+App routes send `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless` and a
+restrictive `Permissions-Policy` (camera, microphone, geolocation, payment and usb disabled). Together these make
+`crossOriginIsolated` true, which isolates the app from cross-window attacks (for example `window.opener` abuse) and
+unlocks `SharedArrayBuffer`.
+
+- **Where the headers come from.** `vite.config.ts` (`securityHeaders`) sets them on the dev and preview servers.
+  `public/_headers` sets the same values on static hosts that read that file (Cloudflare Pages, which serves PR
+  previews). The IPFS-hosted bundle cannot set headers, so it is not cross-origin isolated. Nothing in the app
+  depends on isolation.
+- **`credentialless`, not `require-corp`.** Third-party subresources (gateways, RPC) do not need to send
+  `Cross-Origin-Resource-Policy`. Browsers without COEP support (Safari) simply do not isolate.
+- **`same-origin`, not `same-origin-allow-popups`.** Only plain `same-origin` yields `crossOriginIsolated === true`.
+  The wallet uses Freighter's extension messaging rather than popup windows, so it is unaffected by COOP.
+- **Embed exemption.** The `<folder-verify>` widget is loaded by third-party pages. `/embed/*` and
+  `/folder-verify.js` unset COOP and COEP, send `Cross-Origin-Resource-Policy: cross-origin` and allow any origin via
+  CORS (module scripts are always fetched in CORS mode). No route sets `X-Frame-Options` or `frame-ancestors`, so the
+  embed remains frameable.
+- **Verified by** `e2e/isolation.spec.ts`, which asserts the headers and `crossOriginIsolated` on app routes.
+
 ## Flows
 
 Sequence diagrams for the four user-facing flows. They are drawn from the code in
