@@ -247,13 +247,16 @@
 
 .template-card {
   display: flex;
+  min-width: 0;
   min-height: 16rem;
   flex-direction: column;
   gap: var(--space-4);
+  overflow-wrap: anywhere;
 }
 
 .template-card__footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
@@ -318,8 +321,59 @@
   gap: var(--space-3);
 }
 
+.status-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.status-table th,
+.status-table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.status-table tr:last-child th,
+.status-table tr:last-child td {
+  border-bottom: 0;
+}
+
+@media (max-width: 720px) {
+  .status-table,
+  .status-table tbody,
+  .status-table tr,
+  .status-table th,
+  .status-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .status-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .status-table tr {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .status-table th,
+  .status-table td {
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 0;
+  }
+}
+
 .status-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -334,6 +388,7 @@
 }
 
 .table-shell {
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -343,8 +398,53 @@
 
 .data-table {
   width: 100%;
-  min-width: 52rem;
   border-collapse: collapse;
+}
+
+/* Reflow (WCAG 1.4.10): below the table's comfortable width, stack rows as cards so no
+   horizontal scrolling is required at 320px / 400% zoom. */
+@media (max-width: 720px) {
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table th,
+  .data-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .data-table tr {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .data-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mono-cell {
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .data-table th,
@@ -403,11 +503,19 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   color: var(--color-muted);
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.tx-stepper__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tx-stepper__marker {
