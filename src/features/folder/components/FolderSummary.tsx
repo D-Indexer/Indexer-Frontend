@@ -1,6 +1,7 @@
 import { Card, Identifier, LinkButton } from '@/components/ui'
 import { appRoutes } from '@/config/routes'
 import { explorerLinks, ipfsService } from '@/services'
+import { isCid } from '@/types/brands'
 import type { Folder, Portfolio } from '@/types'
 import { formatDate, sanitizeDisplayText } from '@/utils/format'
 
@@ -37,7 +38,7 @@ export const FolderSummary = ({ folder, portfolio }: FolderSummaryProps) => (
           <div>
             <dt>Portfolio CID</dt>
             <dd>
-              <Identifier label="Portfolio CID" value={portfolio.ipfsCid} href={ipfsService.gatewayUrl(portfolio.ipfsCid)} />
+              <Identifier label="Portfolio CID" value={portfolio.ipfsCid} href={isCid(portfolio.ipfsCid) ? ipfsService.gatewayUrl(portfolio.ipfsCid) : undefined} />
             </dd>
           </div>
           <div>

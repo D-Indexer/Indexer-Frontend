@@ -13,6 +13,7 @@ import {
 import { appRoutes } from '@/config/routes'
 import { PageContainer } from '@/layouts'
 import { ipfsService } from '@/services'
+import { isCid } from '@/types/brands'
 import { sanitizeDisplayText } from '@/utils/format'
 
 export const PublicPortfolioPage = () => {

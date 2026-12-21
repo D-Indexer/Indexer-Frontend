@@ -14,6 +14,7 @@ import { env } from '@/config/env'
 import { describeContractError, extractContractErrorCode, getContractErrorCodeString } from './contractErrors'
 import { getNetworkPassphrase } from './network'
 import { WalletError } from './freighterWallet'
+import type { AccountAddress, Cid, FolderName } from '@/types/brands'
 
 /** Stages reported while a write is in flight, so the UI can say what is happening. */
 export type TxStage = 'preparing' | 'signing' | 'submitting' | 'confirming'
@@ -21,9 +22,9 @@ export type TxStage = 'preparing' | 'signing' | 'submitting' | 'confirming'
 export type TxSigner = (xdr: string, address: string, networkPassphrase: string) => Promise<string>
 
 export type FolderWrite =
-  | { method: 'claim_folder'; folderName: string }
-  | { method: 'mint_portfolio'; templateId: number; ipfsCid: string }
-  | { method: 'update_portfolio'; ipfsCid: string }
+  | { method: 'claim_folder'; folderName: FolderName }
+  | { method: 'mint_portfolio'; templateId: number; ipfsCid: Cid }
+  | { method: 'update_portfolio'; ipfsCid: Cid }
   | { method: 'register_template'; templateId: number; metadataUri: string }
 
 export interface TxResult {
@@ -71,7 +72,7 @@ export const setSorobanServer = (next: rpc.Server | null) => {
 }
 
 /** Contract method + arguments for a write; exported so tests can pin the encoded XDR. */
-export const toArgs = (owner: string, write: FolderWrite): xdr.ScVal[] => {
+export const toArgs = (owner: AccountAddress, write: FolderWrite): xdr.ScVal[] => {
   const ownerArg = new Address(owner).toScVal()
   switch (write.method) {
     case 'claim_folder':
@@ -93,7 +94,7 @@ const errorFromText = (text: string, hash?: string) => {
   return null
 }
 
-const loadAccount = async (address: string) => {
+const loadAccount = async (address: AccountAddress) => {
   try {
     return await getPool().read((server) => server.getAccount(address))
   } catch (error) {
@@ -107,7 +108,7 @@ const loadAccount = async (address: string) => {
 }
 
 /** Builds the unsigned transaction that `invoke` simulates for a write. */
-export const buildInvokeTransaction = (source: Account, owner: string, write: FolderWrite) =>
+export const buildInvokeTransaction = (source: Account, owner: AccountAddress, write: FolderWrite) =>
   new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: getNetworkPassphrase() })
     .addOperation(new Contract(env.folderContractId).call(write.method, ...toArgs(owner, write)))
     .setTimeout(120)
@@ -147,7 +148,7 @@ const cachedRead = <T>(method: string, args: xdr.ScVal[], load: () => Promise<T>
   readCache.read(readCache.key(method, args.map((arg) => arg.toXDR('base64'))), load)
 
 /** Drops cached reads of `owner` after a write, so the next read sees the new state. */
-const invalidateOwner = (owner: string) => {
+const invalidateOwner = (owner: AccountAddress) => {
   const ownerXdr = new Address(owner).toScVal().toXDR('base64')
   readCache.invalidate((key) => key.includes(ownerXdr))
 }
@@ -164,7 +165,7 @@ export const stellarService = {
    * Sequence diagrams (claim, mint, update, public verification) with trust boundaries:
    * `docs/architecture.md#flows`.
    */
-  invoke: async (owner: string, write: FolderWrite, sign: TxSigner, onStage?: (stage: TxStage) => void, signal?: AbortSignal): Promise<TxResult> => {
+  invoke: async (owner: AccountAddress, write: FolderWrite, sign: TxSigner, onStage?: (stage: TxStage) => void, signal?: AbortSignal): Promise<TxResult> => {
     const networkPassphrase = getNetworkPassphrase()
     onStage?.('preparing')
     const account = await loadAccount(owner)
@@ -223,7 +224,7 @@ export const stellarService = {
   },
 
   /** Read-only `verify_portfolio(owner)` via simulation; true when a portfolio NFT exists on-chain. */
-  verifyPortfolio: async (owner: string): Promise<boolean> => {
+  verifyPortfolio: async (owner: AccountAddress): Promise<boolean> => {
     const args = [new Address(owner).toScVal()]
     return cachedRead('verify_portfolio', args, async () => {
       const { simulation } = await simulate(new Account(READ_ONLY_SOURCE, '0'), 'verify_portfolio', args)
@@ -246,7 +247,7 @@ export const stellarService = {
   },
 
   /** Read-only `get_portfolio(owner)`: the CID and template currently anchored on-chain. */
-  getOnChainPortfolio: async (owner: string): Promise<OnChainPortfolioState | null> => {
+  getOnChainPortfolio: async (owner: AccountAddress): Promise<OnChainPortfolioState | null> => {
     try {
       const { simulation } = await simulate(new Account(READ_ONLY_SOURCE, '0'), 'get_portfolio', [new Address(owner).toScVal()])
       if (!simulation.result) return null
@@ -262,7 +263,7 @@ export const stellarService = {
   readCacheMetrics: () => readCache.metrics(),
 
   /** Drops cached reads of `owner` (e.g. after a write made outside this service). */
-  invalidateReads: (owner: string) => invalidateOwner(owner),
+  invalidateReads: (owner: AccountAddress) => invalidateOwner(owner),
 }
 
 /** Finds the first contract error (`Error(Contract, #N)`) in a failed transaction's diagnostic events. */
