@@ -7,7 +7,14 @@ import { canonicalizeJson } from './canonicalJson'
 import { cidCache } from './cidCache'
 import { cidFromIpfsUri, computeRawCidV1, isRawCidV1, isValidContractCid } from './cid'
 
-export type IpfsErrorCode = 'too_large' | 'timeout' | 'unreachable' | 'bad_status' | 'invalid' | 'upload'
+export type IpfsErrorCode =
+  | 'too_large'
+  | 'timeout'
+  | 'unreachable'
+  | 'bad_status'
+  | 'invalid'
+  | 'invalid_shape'
+  | 'upload'
 
 export class IpfsError extends Error {
   code: IpfsErrorCode
@@ -15,6 +22,29 @@ export class IpfsError extends Error {
     super(message)
     this.name = 'IpfsError'
     this.code = code
+  }
+}
+
+/** Keys that would let a document pollute Object.prototype when walked or merged. */
+export const DANGEROUS_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype'])
+
+export interface ParseLimits {
+  maxDepth: number
+  maxKeys: number
+}
+
+export const DEFAULT_PARSE_LIMITS: ParseLimits = { maxDepth: 32, maxKeys: 10_000 }
+
+/**
+ * Parses JSON text and walks it into null-prototype objects, rejecting dangerous keys and
+ * documents that exceed the depth/key limits with `IpfsError('invalid_shape')`.
+ */
+export const safeParseJson = (text: string, limits: ParseLimits = DEFAULT_PARSE_LIMITS): unknown => {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new IpfsError('The document is not valid JSON.')
   }
 
   let keys = 0
@@ -215,8 +245,9 @@ export const ipfsService = {
   fetchJson: async <T>(cid: string, options: { signal?: AbortSignal; timeoutMs?: number; maxBytes?: number } = {}): Promise<T> => {
     const parse = (bytes: Uint8Array): T => {
       try {
-        return JSON.parse(new TextDecoder().decode(bytes)) as T
-      } catch {
+        return safeParseJson(new TextDecoder().decode(bytes)) as T
+      } catch (error) {
+        if (error instanceof IpfsError) throw error
         throw new IpfsError(`Content at ${cid} is not valid JSON.`)
       }
     }

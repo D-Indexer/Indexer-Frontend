@@ -13,7 +13,8 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:mutation": "stryker run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "typecheck:storybook": "tsc --noEmit -p tsconfig.storybook.json"
   },
   "dependencies": {
     "@ipld/car": "^5.4.0",

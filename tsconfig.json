@@ -31,5 +31,6 @@
     }
   },
   "include": ["src"],
+  "exclude": ["src/storybook", "src/**/*.stories.ts", "src/**/*.stories.tsx"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
