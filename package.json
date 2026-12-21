@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:embed": "vite build --config vite.embed.config.ts && node scripts/embed-size.mjs",
+    "verify:sri": "node scripts/verify-sri.mjs dist",
     "preview": "vite preview",
     "lint": "eslint src --ext .ts,.tsx",
     "commitlint": "commitlint --edit",

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { TrustedSvg } from '@/components/ui'
 import { env } from '@/config/env'
 import { encodeQr, qrToSvg } from '@/utils/qr'
 
@@ -23,7 +24,7 @@ export const PrintFooter = ({ checkedAt, cid, url, verified }: PrintFooterProps)
         </p>
         <p>Live page: {url}</p>
       </div>
-      <div className="print-footer__qr" dangerouslySetInnerHTML={{ __html: svg }} />
+      <TrustedSvg className="print-footer__qr" svg={svg} />
     </footer>
   )
 }

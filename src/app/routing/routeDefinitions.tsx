@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { LoaderFunctionArgs, RouteObject } from 'react-router-dom'
 import { appRoutes } from '@/config/routes'
 import {
+  BulkVerifyPage,
   DashboardPage,
   ExplorePage,
   HomePage,
@@ -40,4 +41,5 @@ export const routeDefinitions: RouteDefinition[] = [
   { path: appRoutes.explore, element: <ExplorePage /> },
   { path: appRoutes.publicPortfolio, element: <PublicPortfolioPage /> },
   { path: appRoutes.publicByAddress, element: <PublicByAddressPage /> },
+  { path: appRoutes.bulkVerify, element: <BulkVerifyPage /> },
 ]

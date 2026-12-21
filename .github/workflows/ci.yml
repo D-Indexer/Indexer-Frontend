@@ -124,6 +124,8 @@ jobs:
             await core.summary.addRaw(body).write()
             core.info(body)
       - run: npm run build
+      - name: Verify subresource integrity of the build
+        run: npm run verify:sri
 
   # Single required status check: branch protection only needs "ci-required".
   ci-required:

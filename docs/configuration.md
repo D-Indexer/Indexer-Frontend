@@ -40,3 +40,34 @@ With `VITE_DEMO_MODE=true` the app does not call the backend. Templates, a sampl
 (`demo.folder`) and its portfolio come from `src/data/fixtures`. Every page shows a "Demo data"
 banner, and claim/mint/update buttons are disabled. Without demo mode, fixtures are never used:
 API failures show an error state with a retry button.
+
+## Framing and clickjacking
+
+The Folder app must not be framed by other sites, because a malicious page could overlay it and trick a user
+into clicking "Sign" on a claim or update. Two layers enforce this:
+
+1. **Response headers (primary).** [`public/_headers`](../public/_headers) sends
+   `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` on every path. Vite copies
+   `public/` into `dist/`, so the file ships with the build. Cloudflare Pages and Netlify-style hosts read it
+   directly. The `<folder-verify>` embed is a script, not an iframe, so it keeps working on third-party pages.
+2. **Runtime guard (defence in depth).** `useWalletGuard` treats `window.top !== window.self` as a blocked
+   state. Every write action is disabled and the page shows an explanation. This covers hosts that strip or
+   cannot set headers, such as IPFS gateways.
+
+### Deploying where headers cannot be set
+
+Gateways that serve `dist/` without custom headers (for example `ipfs.io` or `dweb.link`) cannot send
+`frame-ancestors`. The runtime guard still blocks writes there, but the page remains frameable for display.
+If you control a reverse proxy in front of the gateway, add the same headers:
+
+```nginx
+add_header Content-Security-Policy "frame-ancestors 'none'" always;
+add_header X-Frame-Options "DENY" always;
+```
+
+Verify after deploying with `curl -sI https://<host>/ | grep -i -E 'frame-ancestors|x-frame-options'`.
+
+### Trusted Types
+
+`public/_headers` also sends `Content-Security-Policy-Report-Only: require-trusted-types-for 'script'; trusted-types folder-qr-svg`.
+The rollout, the single allowed policy, and the lint rules that ban DOM XSS sinks are in [`docs/trusted-types.md`](trusted-types.md).

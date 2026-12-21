@@ -4,6 +4,7 @@ export const appRoutes = {
   templates: '/templates',
   publicByAddress: '/a/:address',
   explore: '/explore',
+  bulkVerify: '/verify',
   publicPortfolio: '/p/:folderName',
   publicPortfolioFor: (folderName: string) => `/p/${encodeURIComponent(folderName)}`,
 } as const
@@ -16,6 +17,7 @@ export const routeTemplates = {
   home: '/',
   dashboard: '/dashboard',
   templates: '/templates',
+  bulkVerify: '/verify',
   publicPortfolio: '/p/:folderName',
   notFound: '*',
 } as const
@@ -27,6 +29,7 @@ export const toRouteTemplate = (pathname: string): RouteTemplate => {
   if (pathname === appRoutes.home) return routeTemplates.home
   if (pathname === appRoutes.dashboard) return routeTemplates.dashboard
   if (pathname === appRoutes.templates) return routeTemplates.templates
+  if (pathname === appRoutes.bulkVerify) return routeTemplates.bulkVerify
   if (pathname === '/p' || pathname.startsWith('/p/')) return routeTemplates.publicPortfolio
   return routeTemplates.notFound
 }

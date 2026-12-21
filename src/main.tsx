@@ -4,7 +4,10 @@ import { BrowserRouter, HashRouter } from 'react-router-dom'
 import { App } from './App'
 import { ConfigErrorScreen } from './app/config/ConfigErrorScreen'
 import { envErrors, resourceHints } from './config/env'
+import { installTrustedTypesReporting } from './utils/trustedTypes'
 import './styles/index.css'
+
+installTrustedTypesReporting()
 
 const injectResourceHints = (hints: typeof resourceHints) => {
   const head = document.head

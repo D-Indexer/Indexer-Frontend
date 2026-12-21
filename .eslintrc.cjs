@@ -38,7 +38,23 @@ module.exports = {
         property: 'sessionStorage',
         message: 'Use the typed storage wrapper in src/services/storage instead.',
       },
+      // DOM XSS sinks (issue #378). Build elements with React or textContent instead; see docs/trusted-types.md.
+      { property: 'innerHTML', message: 'Trusted Types: build DOM with React or textContent (docs/trusted-types.md).' },
+      { property: 'outerHTML', message: 'Trusted Types: build DOM with React or textContent (docs/trusted-types.md).' },
+      { property: 'insertAdjacentHTML', message: 'Trusted Types: build DOM with React or textContent (docs/trusted-types.md).' },
+      { object: 'document', property: 'write', message: 'Trusted Types: document.write is banned (docs/trusted-types.md).' },
+      { object: 'document', property: 'writeln', message: 'Trusted Types: document.write is banned (docs/trusted-types.md).' },
     ],
+    'no-restricted-syntax': [
+      'error',
+      {
+        selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+        message: 'Use TrustedSvg (src/components/ui/TrustedSvg.tsx); see docs/trusted-types.md.',
+      },
+    ],
+    'no-eval': 'error',
+    'no-implied-eval': 'error',
+    'no-new-func': 'error',
     '@typescript-eslint/no-explicit-any': 'error',
     '@typescript-eslint/no-unused-vars': [
       'error',
