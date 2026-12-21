@@ -50,6 +50,23 @@ module.exports = {
   },
   overrides: [
     {
+      files: ['**/*.ts'],
+      excludedFiles: ['**/*.d.ts'],
+      rules: {
+        'no-restricted-syntax': [
+          'error',
+          {
+            selector: 'JSXElement',
+            message: 'JSX is not allowed in .ts files — rename the file to .tsx.',
+          },
+          {
+            selector: 'JSXFragment',
+            message: 'JSX is not allowed in .ts files — rename the file to .tsx.',
+          },
+        ],
+      },
+    },
+    {
       files: ['src/services/**/*.ts', 'src/services/**/*.tsx'],
       rules: {
         '@typescript-eslint/no-non-null-assertion': 'error',
