@@ -28,6 +28,13 @@
   --color-success-border: rgba(21, 128, 61, 0.24);
   --color-warning-border: rgba(180, 83, 9, 0.3);
   --color-danger-border: rgba(185, 28, 28, 0.28);
+  --color-code-bg: #f3f5f9;
+  --color-code-text: #172033;
+  --color-code-keyword: #7c3aed;
+  --color-code-string: #15803d;
+  --color-code-number: #b45309;
+  --color-code-comment: #667085;
+  --color-code-variable: #0369a1;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
   --shadow-md: 0 12px 30px rgba(15, 23, 42, 0.08);
   --radius-sm: 0.25rem;
@@ -76,6 +83,13 @@
   --color-success-border: rgba(110, 231, 160, 0.32);
   --color-warning-border: rgba(251, 191, 36, 0.36);
   --color-danger-border: rgba(252, 165, 165, 0.36);
+  --color-code-bg: #0a0f1c;
+  --color-code-text: #e8edf7;
+  --color-code-keyword: #c4a7ff;
+  --color-code-string: #6ee7a0;
+  --color-code-number: #fbbf24;
+  --color-code-comment: #8b96ab;
+  --color-code-variable: #7dd3fc;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
   --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.45);
 }
@@ -112,6 +126,13 @@
     --color-success-border: rgba(110, 231, 160, 0.32);
     --color-warning-border: rgba(251, 191, 36, 0.36);
     --color-danger-border: rgba(252, 165, 165, 0.36);
+    --color-code-bg: #0a0f1c;
+    --color-code-text: #e8edf7;
+    --color-code-keyword: #c4a7ff;
+    --color-code-string: #6ee7a0;
+    --color-code-number: #fbbf24;
+    --color-code-comment: #8b96ab;
+    --color-code-variable: #7dd3fc;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
     --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.45);
   }

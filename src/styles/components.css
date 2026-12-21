@@ -571,6 +571,87 @@
   outline-offset: 2px;
 }
 
+.code-block {
+  margin: var(--space-3) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
+  overflow: hidden;
+}
+
+.code-block__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.code-block__copy {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.code-block__copy:hover {
+  color: var(--color-text);
+}
+
+.code-block__copy:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.code-block__pre {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+}
+
+.code-block__pre code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.875rem;
+  white-space: pre;
+}
+
+.code-token--keyword {
+  color: var(--color-code-keyword);
+}
+
+.code-token--string {
+  color: var(--color-code-string);
+}
+
+.code-token--number {
+  color: var(--color-code-number);
+}
+
+.code-token--comment {
+  color: var(--color-code-comment);
+  font-style: italic;
+}
+
+.code-token--variable {
+  color: var(--color-code-variable);
+}
+
+/* Token colours are dropped in forced-colors mode; keyword weight keeps the structure visible. */
+@media (forced-colors: active) {
+  .code-token {
+    color: CanvasText;
+    font-weight: 600;
+  }
+}
+
 .wallet__error {
   flex-basis: 100%;
   max-width: 22rem;
@@ -921,6 +1002,7 @@
   .demo-banner,
   .card,
   .table-shell,
+  .code-block,
   .field__suffix {
     border: 1px solid CanvasText;
     background: Canvas;
@@ -1096,6 +1178,59 @@
 .portfolio__headline {
   margin-bottom: var(--space-1);
   font-size: 1.15rem;
+}
+
+/* Code blocks use the existing theme tokens, so light, dark and custom themes need no extra variables. */
+.code-block {
+  margin: var(--space-3) 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  overflow: hidden;
+}
+
+.code-block__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.code-block__copy {
+  padding: 0.125rem var(--space-2);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.code-block pre {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.code-token--keyword {
+  color: var(--color-primary);
+}
+
+.code-token--string {
+  color: var(--color-success);
+}
+
+.code-token--number {
+  color: var(--color-warning);
+}
+
+.code-token--comment {
+  color: var(--color-muted);
+  font-style: italic;
 }
 
 .portfolio__prose {

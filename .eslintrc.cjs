@@ -39,6 +39,13 @@ module.exports = {
         message: 'Use the typed storage wrapper in src/services/storage instead.',
       },
     ],
+    'no-restricted-syntax': [
+      'error',
+      {
+        selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+        message: 'Do not inject HTML strings. Render React elements instead (see src/components/ui/Markdown.tsx).',
+      },
+    ],
     '@typescript-eslint/no-explicit-any': 'error',
     '@typescript-eslint/no-unused-vars': [
       'error',
