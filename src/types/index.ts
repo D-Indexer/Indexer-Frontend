@@ -80,9 +80,73 @@ export interface PortfolioContent {
   link_meta?: PortfolioLink[]
   /** Free-text content for template-specific fields (e.g. `projects`, `case_studies`). */
   sections: Record<string, string>
+  /** Structured work history; absent in legacy documents (use `sections.experience`). */
+  experience?: Position[]
+  /** Structured education history; absent in legacy documents. */
+  education?: Study[]
+  /** Structured projects; absent in legacy documents (use `sections.projects`). */
+  projects?: Project[]
+  /** Structured projects; absent in legacy documents (use `sections.projects`). */
+  projects?: Project[]
   /** `markdown`: bio and sections use the restricted Markdown subset. Absent on older documents (plain text). */
   content_format?: 'markdown'
   updated_at: string
+}
+
+/**
+ * ISO 8601 partial date: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Validated by `parsePartialDate`
+ * in `src/utils/timeline.ts`.
+ */
+export type PartialDate = string
+
+export type EmploymentType = 'full-time' | 'part-time' | 'contract' | 'internship' | 'freelance'
+
+/** A work-history entry. `endDate` absent means the role is current. */
+export interface Position {
+  /** Employer name (JSON Resume `work[].name`). */
+  company: string
+  title: string
+  startDate: PartialDate
+  endDate?: PartialDate
+  employmentType?: EmploymentType
+  summary?: string
+  url?: string
+}
+
+/** A project's date range. `end` absent means the project is ongoing. */
+export interface ProjectPeriod {
+  start: PartialDate
+  end?: PartialDate
+}
+
+/** A portfolio project, rendered as a card. Limits live in `src/utils/projects.ts`. */
+export interface Project {
+  title: string
+  role?: string
+  period?: ProjectPeriod
+  summary: string
+  tech: string[]
+  links: PortfolioLink[]
+}
+
+/** An education entry. `endDate` absent means the study is ongoing. */
+export interface Study {
+  institution: string
+  studyType?: string
+  area?: string
+  startDate: PartialDate
+  endDate?: PartialDate
+  url?: string
+}
+
+/** A portfolio project, rendered as a card. `period.end` absent means ongoing. */
+export interface Project {
+  title: string
+  role?: string
+  period?: { start: PartialDate; end?: PartialDate }
+  summary: string
+  tech: string[]
+  links: PortfolioLink[]
 }
 
 export interface ApiError {
