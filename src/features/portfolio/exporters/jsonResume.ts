@@ -31,7 +31,7 @@ export interface JsonResumeDocument {
  * Free-form `sections` have no JSON Resume equivalent and are not exported.
  */
 export const toJsonResume = (content: PortfolioContent, provenance?: ExportProvenance): JsonResumeDocument => {
-  const kindByUrl = new Map((content.link_meta ?? []).map((link) => [link.url, link.kind]))
+  const kindByUrl = new Map((content.link_meta ?? []).map((link): [string, PortfolioLinkKind] => [link.url, link.kind]))
   const networkFor = (url: string) => NETWORK_BY_KIND[kindByUrl.get(url) ?? 'website']
   const [firstLink, ...otherLinks] = content.links
 

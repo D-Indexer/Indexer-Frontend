@@ -155,6 +155,16 @@ Field mapping:
 
 Only fields declared by the selected template are inserted into template-specific sections. Invalid JSON, missing `basics`, and wrong field types show a precise error and leave existing form values unchanged.
 
+## Exporting a public portfolio
+
+The public portfolio page has an **Export** menu that needs no wallet. It downloads the verified content as:
+
+- `<folder>.folder.vcf`: vCard 4.0 (RFC 6350) with `FN`, `TITLE`, `NOTE` (bio and CID), `CATEGORIES` (skills), `URL` (links) and `SOURCE` (verification page).
+- `<folder>.folder.resume.json`: JSON Resume. Name, headline, bio, skills and links round-trip through the importer above. Free-form sections are not exported.
+- `<folder>.folder.md`: Markdown with YAML front matter (`folder`, `name`, `headline`, `cid`, `source`), followed by the bio, skills, links and sections.
+
+The exporters live in `src/features/portfolio/exporters/`.
+
 ## Related repositories
 
 - [Indexer-Contract](https://github.com/D-Indexer/Indexer-Contract): Soroban contract (Rust)
