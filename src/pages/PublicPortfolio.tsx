@@ -10,6 +10,7 @@ import {
   usePublicPortfolio,
   VerificationBadge,
 } from '@/features/public-portfolio'
+import { portfolioSharedElementName } from '@/app/routing'
 import { appRoutes } from '@/config/routes'
 import { PageContainer } from '@/layouts'
 import { ipfsService } from '@/services'

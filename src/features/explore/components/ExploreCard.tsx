@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
+import { portfolioSharedElementName, runViewTransition } from '@/app/routing'
 import { Badge, Card } from '@/components/ui'
 import type { BadgeTone } from '@/components/ui'
 import { appRoutes } from '@/config/routes'
@@ -24,6 +25,8 @@ const badges: Record<Status | 'demo', { label: string; tone: BadgeTone }> = {
 export const ExploreCard = ({ item }: { item: ExplorePortfolio }) => {
   const { ref, inView } = useInView<HTMLLIElement>()
   const [status, setStatus] = useState<Status>('pending')
+  const navigate = useNavigate()
+  const sharedName = portfolioSharedElementName(item.folderName)
 
   useEffect(() => {
     if (!inView || env.demoMode) return
@@ -43,8 +46,18 @@ export const ExploreCard = ({ item }: { item: ExplorePortfolio }) => {
     <li ref={ref}>
       <Card className="explore-card">
         <div>
-          <h2 className="explore-card__title">
-            <Link to={appRoutes.publicPortfolioFor(item.folderName)}>{item.folderName}</Link>
+          <h2 className="explore-card__title" style={{ viewTransitionName: sharedName }}>
+            <Link
+              to={appRoutes.publicPortfolioFor(item.folderName)}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                if (event.button !== 0) return
+                event.preventDefault()
+                runViewTransition(() => navigate(appRoutes.publicPortfolioFor(item.folderName)))
+              }}
+            >
+              {item.folderName}
+            </Link>
           </h2>
           <p className="explore-card__meta">
             Template {item.templateId} · {shortenKey(item.owner)} · updated{' '}
