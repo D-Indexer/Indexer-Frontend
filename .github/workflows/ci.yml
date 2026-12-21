@@ -52,6 +52,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run lint:root
+      - run: npm run deadcode
 
   test:
     name: test (node ${{ matrix.node }})
