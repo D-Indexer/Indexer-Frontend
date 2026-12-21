@@ -1,9 +1,12 @@
-import { useState } from 'react'
-import { env } from '@/config/env'
-import { folderData, toApiError } from '@/services'
+import { getDataSource } from '@/services/data/dataSourceFactory'
+import type { FolderDataSource } from '@/services/data/types'
+import { type AppError, toAppError } from '@/services/errors/appError'
+import { err, ok, type Result } from '@/services/errors/result'
 import { type PortfolioSignatureStatus, verifyPortfolioSignature } from '@/services/ipfs/portfolioSignature'
-import { stellarService } from '@/services/stellar/stellarService'
 import type { Folder, PortfolioContent } from '@/types'
+
+/** The on-chain read: `[isVerified, onChain]`, as returned by `verifyPortfolio` when it answers. */
+type ChainRead = NonNullable<Awaited<ReturnType<FolderDataSource['verifyPortfolio']>>>
 
 export type Verification =
   | { status: 'verified'; onChainCid: string; onChain: { ipfsCid: string; templateId: number; mintedAt: number } }
@@ -49,17 +52,6 @@ export interface PublicPortfolio {
   facts: VerificationFacts
 }
 
-interface ContentResult {
-  content: PortfolioContent | null
-  contentError: string | null
-}
-
-const fetchContent = (cid: string): Promise<ContentResult> =>
-  folderData.getPortfolioContent(cid).then(
-    (content) => ({ content, contentError: null }),
-    (error: unknown) => ({ content: null, contentError: toApiError(error).message }),
-  )
-
 /**
  * Resolves `<name>.folder` through the indexer, checks the owner's portfolio on-chain with
  * `verify_portfolio` / `get_portfolio`, and loads the content from IPFS by the on-chain CID.
@@ -70,16 +62,20 @@ const fetchContent = (cid: string): Promise<ContentResult> =>
  *
  * Framework-free so the public page and `scripts/verify.ts` share one verdict.
  */
-export const loadPublicPortfolio = async (folderName: string): Promise<PublicPortfolio | null> => {
+const readPublicPortfolio = async (folderName: string): Promise<PublicPortfolio | null> => {
   const source = getDataSource()
   const folder = await source.getFolderByName(folderName)
   if (!folder) return null
 
+  // Demo mode has no chain to check, so the chain read is skipped (null) rather than failed.
   const [indexed, chainResult] = await Promise.all([
     source.getPortfolio(folder.owner),
     source.isDemo
-      ? Promise.resolve(null)
-      : source.verifyPortfolio(folder.owner).catch((error: unknown) => error as Error),
+      ? Promise.resolve<Result<ChainRead> | null>(null)
+      : source.verifyPortfolio(folder.owner).then(
+          (chain): Result<ChainRead> => (chain ? ok(chain) : err({ kind: 'unknown', message: 'Unknown error' })),
+          (error: unknown): Result<ChainRead> => err(toAppError(error)),
+        ),
   ])
 
   let verification: Verification
@@ -87,12 +83,12 @@ export const loadPublicPortfolio = async (folderName: string): Promise<PublicPor
   let cid = indexed?.ipfsCid ?? null
   let templateId = indexed?.templateId ?? folder.templateId
 
-  if (source.isDemo) {
+  if (chainResult === null) {
     verification = { status: 'demo' }
-  } else if (chainResult instanceof Error || chainResult === null) {
-    verification = { status: 'unavailable', reason: chainResult ? toApiError(chainResult).message : 'Unknown error' }
+  } else if (!chainResult.ok) {
+    verification = { status: 'unavailable', reason: chainResult.error.message }
   } else {
-    const [isVerified, onChain] = chainResult
+    const [isVerified, onChain] = chainResult.value
     if (isVerified && onChain) {
       verification = { status: 'verified', onChainCid: onChain.ipfsCid, onChain }
       if (cid !== onChain.ipfsCid) divergence.push({ field: 'ipfsCid', indexed: cid, onChain: onChain.ipfsCid })
@@ -111,15 +107,30 @@ export const loadPublicPortfolio = async (folderName: string): Promise<PublicPor
   let contentError: string | null = null
   let contentInvalid = false
   if (cid) {
-    try {
-      content = await source.getPortfolioContent(cid)
-    } catch (error) {
-      contentError = toApiError(error).message
-      contentInvalid = error instanceof IpfsError && error.code === 'invalid_shape'
+    const contentResult: Result<PortfolioContent> = await source
+      .getPortfolioContent(cid)
+      .then(ok, (error: unknown) => err(toAppError(error)))
+    if (contentResult.ok) {
+      content = contentResult.value
+    } else {
+      contentError = contentResult.error.message
+      contentInvalid = contentResult.error.kind === 'ipfs' && contentResult.error.reason === 'invalid_shape'
     }
   }
 
   const signature = content ? await verifyPortfolioSignature(content, folder.owner) : 'absent'
 
   return { cid, content, contentError, divergence, folder, signature, templateId, verification }
+}
+
+/**
+ * Result-returning entry point. Chain and content failures that still allow a partial view are
+ * reported on the PublicPortfolio itself; `err` is returned only when the load as a whole fails.
+ */
+export const loadPublicPortfolio = async (folderName: string): Promise<Result<PublicPortfolio | null, AppError>> => {
+  try {
+    return ok(await readPublicPortfolio(folderName))
+  } catch (error) {
+    return err(toAppError(error))
+  }
 }
