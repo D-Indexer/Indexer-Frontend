@@ -1,25 +1,36 @@
 import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react'
-import { LoadingState } from '@/components/ui'
+import { ExternalLink, LoadingState, Markdown } from '@/components/ui'
 import type { PortfolioContent } from '@/types'
 import { humanizeField, sanitizeDisplayText } from '@/utils/format'
+import { getPortfolioLinks } from '@/utils/portfolioLinks'
+import { GenericLayout } from './layouts/GenericLayout'
+import { getTemplateRenderer } from './registry'
 
 interface ViewProps {
   content: PortfolioContent
 }
 
+interface PortfolioViewProps {
+  content: PortfolioContent
+  templateId: number | null
+}
+
 /** IPFS-sourced text, isolated from surrounding bidi context and stripped of invisible characters. */
 const Text = ({ value }: { value: string }) => <bdi>{sanitizeDisplayText(value)}</bdi>
 
-const Links = ({ links }: { links: string[] }) =>
-  links.length > 0 ? (
+/** Prefers structured link metadata, falling back to the legacy plain URL list. */
+const Links = ({ content }: ViewProps) => {
+  const links = getPortfolioLinks(content)
+  return links.length > 0 ? (
     <ul className="portfolio__links" aria-label="Links">
       {links.map((link) => (
-        <li key={link}>
-          <ExternalLink href={link}>{sanitizeDisplayText(link.replace(/^https?:\/\//, ''))}</ExternalLink>
+        <li key={`${link.kind}:${link.url}`}>
+          <ExternalLink href={link.url}>{sanitizeDisplayText(link.label)}</ExternalLink>
         </li>
       ))}
     </ul>
   ) : null
+}
 }
 
 const Skills = ({ label = 'Skills', skills }: { label?: string; skills: string[] }) =>
