@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Card, ErrorMessage } from '@/components/ui'
 import { clearAllLocalData } from '@/services'
+import { singleKeyShortcutsEntry } from '@/services/storage/keys'
 import { useWalletStore } from '@/store'
 
 type ResetState =
@@ -12,7 +13,15 @@ type ResetState =
 /** Privacy-safe reset: clears every `folder.*` key and all IndexedDB caches on this device. */
 export const SettingsPanel = () => {
   const [state, setState] = useState<ResetState>({ status: 'idle' })
+  const [singleKeyShortcuts, setSingleKeyShortcuts] = useState(
+    () => singleKeyShortcutsEntry.read() ?? true,
+  )
   const disconnect = useWalletStore((store) => store.disconnect)
+
+  const onToggleSingleKeyShortcuts = (enabled: boolean) => {
+    setSingleKeyShortcuts(enabled)
+    singleKeyShortcutsEntry.write(enabled)
+  }
 
   const onClear = async () => {
     setState({ status: 'clearing' })
@@ -26,6 +35,24 @@ export const SettingsPanel = () => {
   }
 
   return (
+    <>
+    <Card className="stack">
+      <div>
+        <h2>Keyboard shortcuts</h2>
+        <p className="muted">
+          Single-key shortcuts (such as <kbd>?</kbd> for the shortcut help dialog) can be turned off.
+          The command palette (<kbd>⌘K</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd>) always stays available.
+        </p>
+      </div>
+      <label className="cluster">
+        <input
+          type="checkbox"
+          checked={singleKeyShortcuts}
+          onChange={(event) => onToggleSingleKeyShortcuts(event.target.checked)}
+        />
+        <span>Enable single-key shortcuts</span>
+      </label>
+    </Card>
     <Card className="stack">
       <div>
         <h2>Local data</h2>
@@ -49,5 +76,6 @@ export const SettingsPanel = () => {
       ) : null}
       {state.status === 'error' ? <ErrorMessage message="Could not clear local data." detail={state.message} /> : null}
     </Card>
+    </>
   )
 }
