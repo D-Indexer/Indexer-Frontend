@@ -1,4 +1,6 @@
+import { Link } from 'react-router-dom'
 import { ExternalLink } from '@/components/ui'
+import { appRoutes } from '@/config/routes'
 import { buildCommit, env } from '@/config/env'
 import { explorerLinks, shortenKey } from '@/services'
 
@@ -19,6 +21,8 @@ export const Footer = () => {
           </ExternalLink>
           {' · '}
           <ExternalLink href={`${REPO_URL}/attestations`}>build provenance</ExternalLink>
+          {' · '}
+          <Link to={appRoutes.settings}>Privacy settings</Link>
         </span>
         <span>
           Stellar {env.stellarNetwork}

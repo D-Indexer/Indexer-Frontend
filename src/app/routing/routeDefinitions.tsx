@@ -7,6 +7,7 @@ import {
   HomePage,
   PublicByAddressPage,
   PublicPortfolioPage,
+  SettingsPage,
   TemplatesPage,
 } from '@/pages'
 
@@ -38,6 +39,7 @@ export const routeDefinitions: RouteDefinition[] = [
   { path: appRoutes.dashboard, element: <DashboardPage /> },
   { path: appRoutes.templates, element: <TemplatesPage /> },
   { path: appRoutes.explore, element: <ExplorePage /> },
+  { path: appRoutes.settings, element: <SettingsPage /> },
   { path: appRoutes.publicPortfolio, element: <PublicPortfolioPage /> },
   { path: appRoutes.publicByAddress, element: <PublicByAddressPage /> },
 ]

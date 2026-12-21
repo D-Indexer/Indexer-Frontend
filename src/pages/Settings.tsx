@@ -1,5 +1,5 @@
 import { SectionHeader } from '@/components/ui'
-import { SettingsPanel } from '@/features/settings'
+import { ConsentControls, SettingsPanel } from '@/features/settings'
 import { PageContainer } from '@/layouts'
 
 export const SettingsPage = () => (
@@ -9,6 +9,7 @@ export const SettingsPage = () => (
       title="Privacy and local data"
       description="Control what this browser keeps between visits. Nothing here changes your on-chain folder."
     />
+    <ConsentControls />
     <SettingsPanel />
   </PageContainer>
 )
