@@ -50,33 +50,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string')
 
-const isPrivateSectionsEnvelope = (value: unknown): boolean =>
-  isRecord(value) &&
-  value.alg === 'AES-GCM-256' &&
-  typeof value.iv === 'string' &&
-  typeof value.ciphertext === 'string'
-
 const invalidShape = (what: string): never => {
   throw new IpfsError(`The document is not a valid ${what}.`, 'invalid_shape')
-}
-
-/** Structural guard for a portfolio document pinned to IPFS. */
-export const isPortfolioContent = (value: unknown): value is PortfolioContent => {
-  if (!isRecord(value)) return false
-  return (
-    value.schema_version === 1 &&
-    typeof value.folder === 'string' &&
-    typeof value.template_id === 'number' &&
-    Number.isInteger(value.template_id) &&
-    typeof value.name === 'string' &&
-    typeof value.headline === 'string' &&
-    typeof value.bio === 'string' &&
-    isStringArray(value.skills) &&
-    isStringArray(value.links) &&
-    isStringRecord(value.sections) &&
-    (value.private_sections === undefined || isPrivateSectionsEnvelope(value.private_sections)) &&
-    typeof value.updated_at === 'string'
-  )
 }
 
 /** Structural guard for a template metadata document pinned at `metadataUri`. */

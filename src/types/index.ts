@@ -2,8 +2,6 @@
  * Shapes returned by Indexer-Backend (docs/api.md). Timestamps are ISO strings (ledger close times).
  */
 
-import type { PrivateSectionsEnvelope } from '@/services/crypto/privateSections'
-
 /** A claimed Folder identity (contract event `folder_cl`). */
 export interface Folder {
   owner: string
@@ -60,34 +58,11 @@ export interface TemplateWithMetadata extends Template {
   metadataStatus: TemplateMetadataStatus
 }
 
-export type PortfolioLinkKind = 'github' | 'linkedin' | 'website' | 'email' | 'other'
-
-export interface PortfolioLink {
-  kind: PortfolioLinkKind
-  url: string
-  label: string
-}
-
-/** Portfolio document uploaded to IPFS; its CID is what `mint_portfolio` / `update_portfolio` anchor. */
-export interface PortfolioContent {
-  schema_version: 1
-  folder: string
-  template_id: number
-  name: string
-  headline: string
-  bio: string
-  skills: string[]
-  links: string[]
-  /** Structured link metadata; absent in legacy documents. */
-  link_meta?: PortfolioLink[]
-  /** Free-text content for template-specific fields (e.g. `projects`, `case_studies`). */
-  sections: Record<string, string>
-  /** `markdown`: bio and sections use the restricted Markdown subset. Absent on older documents (plain text). */
-  content_format?: 'markdown'
-  /** AES-GCM encrypted private sections; the key is only in the owner's share link. */
-  private_sections?: PrivateSectionsEnvelope
-  updated_at: string
-}
+/**
+ * `PortfolioContent` (the document uploaded to IPFS; its CID is what `mint_portfolio` / `update_portfolio` anchor)
+ * and its link types are derived from `PortfolioContentSchema` in `@/schemas/portfolioContent`.
+ */
+export type { PortfolioContent, PortfolioLink, PortfolioLinkKind } from '@/schemas/portfolioContent'
 
 export interface ApiError {
   code?: string

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { isPortfolioContent } from '@/schemas/portfolioContent'
 import type { PortfolioContent } from '@/types'
 import { computeRawCidV1 } from './cid'
 

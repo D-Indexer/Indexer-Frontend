@@ -72,6 +72,25 @@
     "content_format": {
       "const": "markdown"
     },
+    "private_sections": {
+      "type": "object",
+      "properties": {
+        "alg": {
+          "const": "AES-GCM-256"
+        },
+        "iv": {
+          "type": "string"
+        },
+        "ciphertext": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "alg",
+        "iv",
+        "ciphertext"
+      ]
+    },
     "updated_at": {
       "type": "string"
     }

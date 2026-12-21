@@ -10,20 +10,16 @@
  * CIDs but not the current version.
  */
 
+import type { PrivateSectionsEnvelope } from '@/schemas/portfolioContent'
+
 export const PRIVATE_SECTIONS_ALG = 'AES-GCM-256' as const
 export const PRIVATE_SECTIONS_FRAGMENT_PARAM = 'k'
 
 const KEY_BYTES = 32
 const IV_BYTES = 12
 
-/** Stored in the portfolio document in place of plaintext private sections. */
-export interface PrivateSectionsEnvelope {
-  alg: typeof PRIVATE_SECTIONS_ALG
-  /** base64url, 12 random bytes. */
-  iv: string
-  /** base64url, AES-GCM ciphertext including the 16-byte tag. */
-  ciphertext: string
-}
+/** Stored in the portfolio document in place of plaintext private sections (shape defined in `@/schemas/portfolioContent`). */
+export type { PrivateSectionsEnvelope }
 
 export interface EncryptedPrivateSections {
   envelope: PrivateSectionsEnvelope
