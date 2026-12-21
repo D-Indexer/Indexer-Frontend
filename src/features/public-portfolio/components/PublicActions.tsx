@@ -1,19 +1,24 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui'
 import { appRoutes } from '@/config/routes'
+import { env } from '@/config/env'
 import { createProofBundle, downloadJson } from '../downloadProof'
 import type { Verification } from '../hooks/usePublicPortfolio'
+import { ReportDialog } from './ReportDialog'
 import { ShareDialog } from './ShareDialog'
 
 interface PublicActionsProps {
   folderName: string
+  /** CID shown on the page, included in a report. */
+  cid?: string | null
   /** Needed for the proof download; the button only appears for on-chain verified portfolios. */
   proof?: { cid: string; owner: string; verification: Verification }
 }
 
-/** Visitor-facing actions on a public portfolio (share/QR, print / save as PDF, proof download). */
-export const PublicActions = ({ folderName, proof }: PublicActionsProps) => {
+/** Visitor-facing actions on a public portfolio (share/QR, print / save as PDF, proof download, report). */
+export const PublicActions = ({ folderName, cid = null, proof }: PublicActionsProps) => {
   const [shareOpen, setShareOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [proofError, setProofError] = useState<string | null>(null)
   const canonicalUrl = `${window.location.origin}${appRoutes.publicPortfolioFor(folderName)}`
 
@@ -41,12 +46,18 @@ export const PublicActions = ({ folderName, proof }: PublicActionsProps) => {
           Download proof
         </Button>
       ) : null}
+      {env.moderationReportUrl ? (
+        <Button type="button" variant="ghost" onClick={() => setReportOpen(true)}>
+          Report
+        </Button>
+      ) : null}
       {proofError ? (
         <span className="muted" role="alert">
           {proofError}
         </span>
       ) : null}
       {shareOpen ? <ShareDialog title={folderName} url={canonicalUrl} onClose={() => setShareOpen(false)} /> : null}
+      {reportOpen ? <ReportDialog folder={folderName} cid={cid} onClose={() => setReportOpen(false)} /> : null}
     </div>
   )
 }

@@ -25,6 +25,12 @@ export interface AppConfig {
   /** Dev-only Kubo HTTP API base URL; always empty in production builds. */
   ipfsDevKuboApi: string
   ipfsGatewayUrl: string
+  /** Operator-signed denylist (JSON). Empty disables moderation. See `docs/moderation.md`. */
+  moderationDenylistUrl: string
+  /** Base64 SPKI DER of the P-256 key that signs the denylist. Empty disables moderation. */
+  moderationPublicKey: string
+  /** Backend endpoint that accepts "Report" submissions. Empty hides the Report action. */
+  moderationReportUrl: string
   rumEndpoint: string
   rumSampleRate: number
   sorobanRpcUrl: string
@@ -181,6 +187,39 @@ export const envSchema: EnvVarSchema[] = [
     parse: (value) => parseHttpUrl(value || defaults.ipfsGatewayUrl),
   },
   {
+    name: 'VITE_MODERATION_DENYLIST_URL',
+    key: 'moderationDenylistUrl',
+    description:
+      'URL of the operator-signed denylist (`denylist.json`). Matching CIDs and folders show an interstitial instead of the content. Empty disables moderation. See `docs/moderation.md`.',
+    example: 'https://example.org/moderation/denylist.json',
+    validation: 'http(s) URL',
+    parse: (value) => {
+      if (value && !isHttpUrl(value)) return { value, error: `"${value}" is not an http(s) URL.` }
+      return { value }
+    },
+  },
+  {
+    name: 'VITE_MODERATION_PUBLIC_KEY',
+    key: 'moderationPublicKey',
+    description:
+      'Base64 SPKI DER public key (ECDSA P-256) that must verify the denylist signature. The denylist is ignored without it.',
+    example: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE...',
+    validation: 'base64 SPKI DER',
+    parse: (value) => ({ value }),
+  },
+  {
+    name: 'VITE_MODERATION_REPORT_URL',
+    key: 'moderationReportUrl',
+    description:
+      'Backend endpoint that receives "Report" submissions (`POST` JSON with `cid`, `folder`, `reason`, `details`). Empty hides the Report action.',
+    example: 'http://localhost:3000/moderation/reports',
+    validation: 'http(s) URL',
+    parse: (value) => {
+      if (value && !isHttpUrl(value)) return { value, error: `"${value}" is not an http(s) URL.` }
+      return { value }
+    },
+  },
+  {
     name: 'VITE_DEMO_MODE',
     key: 'demoMode',
     description:
@@ -222,6 +261,17 @@ export const envVarNames = Object.fromEntries(
   const folderContractWasmHash = read(raw, 'VITE_FOLDER_CONTRACT_WASM_HASH').toLowerCase()
   if (folderContractWasmHash && !/^[0-9a-f]{64}$/.test(folderContractWasmHash)) {
     errors.push({ variable: 'VITE_FOLDER_CONTRACT_WASM_HASH', message: 'Must be a 32-byte WASM hash encoded as 64 lowercase hexadecimal characters.' })
+  }
+
+  // Content moderation is opt-in. Each value is validated here; the denylist itself is verified at runtime.
+  const moderationDenylistUrl = read(raw, 'VITE_MODERATION_DENYLIST_URL')
+  if (moderationDenylistUrl && !isHttpUrl(moderationDenylistUrl)) {
+    errors.push({ variable: 'VITE_MODERATION_DENYLIST_URL', message: `"${moderationDenylistUrl}" is not an http(s) URL.` })
+  }
+  const moderationPublicKey = read(raw, 'VITE_MODERATION_PUBLIC_KEY')
+  const moderationReportUrl = read(raw, 'VITE_MODERATION_REPORT_URL')
+  if (moderationReportUrl && !isHttpUrl(moderationReportUrl)) {
+    errors.push({ variable: 'VITE_MODERATION_REPORT_URL', message: `"${moderationReportUrl}" is not an http(s) URL.` })
   }
 
   // Real-user monitoring is opt-in: unset (or invalid) means no collection at all.
@@ -291,6 +341,9 @@ export const envVarNames = Object.fromEntries(
       folderContractId,
       ipfsDevKuboApi,
       ipfsGatewayUrl,
+      moderationDenylistUrl,
+      moderationPublicKey,
+      moderationReportUrl,
       rumEndpoint,
       rumSampleRate,
       sorobanRpcUrl,
