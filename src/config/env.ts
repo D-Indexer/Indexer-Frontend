@@ -32,6 +32,8 @@ export interface AppConfig {
   sorobanRpcUrls: string[]
   stellarNetwork: StellarNetwork
   sponsorEnabled: boolean
+  /** WalletConnect v2 project ID. Empty hides the WalletConnect wallet option. */
+  walletConnectProjectId: string
 }
 
 export interface EnvIssue {
@@ -181,6 +183,16 @@ export const envSchema: EnvVarSchema[] = [
     parse: (value) => parseHttpUrl(value || defaults.ipfsGatewayUrl),
   },
   {
+    name: 'VITE_WALLETCONNECT_PROJECT_ID',
+    key: 'walletConnectProjectId',
+    description:
+      'WalletConnect v2 project ID (cloud.reown.com). Empty hides the WalletConnect mobile-wallet option.',
+    default: '',
+    example: '',
+    validation: 'optional; 32-char hex project ID',
+    parse: (value) => ({ value }),
+  },
+  {
     name: 'VITE_DEMO_MODE',
     key: 'demoMode',
     description:
@@ -297,6 +309,7 @@ export const envVarNames = Object.fromEntries(
       sorobanRpcUrls,
       stellarNetwork: 'testnet',
       sponsorEnabled,
+      walletConnectProjectId: read(raw, 'VITE_WALLETCONNECT_PROJECT_ID'),
     },
     errors,
   }
