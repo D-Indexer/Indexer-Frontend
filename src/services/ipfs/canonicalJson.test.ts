@@ -15,6 +15,12 @@ describe('canonicalizeJson (RFC 8785)', () => {
     )
   })
 
+  it('preserves array order, so an explicit section_order survives canonicalisation', () => {
+    const canonical = canonicalizeJson({ sections: { projects: 'p', awards: 'w' }, section_order: ['awards', 'projects'] })
+    expect(JSON.parse(canonical)).toEqual({ sections: { awards: 'w', projects: 'p' }, section_order: ['awards', 'projects'] })
+    expect(canonical).toContain('"section_order":["awards","projects"]')
+  })
+
   it('serialises numbers the ES way (RFC 8785 section 3.2.2.3 vectors)', () => {
     expect(canonicalizeJson([333333333.3333333, 1e30, 4.5, 0.002, 1e-27, -0])).toBe('[333333333.3333333,1e+30,4.5,0.002,1e-27,0]')
   })

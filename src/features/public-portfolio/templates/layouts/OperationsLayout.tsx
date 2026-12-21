@@ -1,5 +1,6 @@
 import { ExternalLink } from '@/components/ui'
 import { humanizeField } from '@/utils/format'
+import { orderSectionEntries } from '@/utils/sectionOrder'
 import type { TemplateRendererProps } from '../types'
 
 export const OperationsLayout = ({ content }: TemplateRendererProps) => {
@@ -13,7 +14,7 @@ export const OperationsLayout = ({ content }: TemplateRendererProps) => {
       <div className="portfolio__resume">
         <div>
           <p className="portfolio__prose">{content.bio}</p>
-          {Object.entries(content.sections)
+          {orderSectionEntries(content.sections, content.section_order)
             .filter(([key, value]) => Boolean(value) && (key === 'experience' || key === 'references'))
             .map(([key, value]) => (
               <section key={key} className="portfolio__section">
@@ -33,7 +34,7 @@ export const OperationsLayout = ({ content }: TemplateRendererProps) => {
               </ul>
             </section>
           ) : null}
-          {Object.entries(content.sections)
+          {orderSectionEntries(content.sections, content.section_order)
             .filter(([key, value]) => Boolean(value) && key === 'certifications')
             .map(([key, value]) => (
               <section key={key} className="portfolio__section">

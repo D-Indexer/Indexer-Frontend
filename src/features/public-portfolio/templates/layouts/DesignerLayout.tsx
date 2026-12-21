@@ -1,5 +1,6 @@
 import { ExternalLink } from '@/components/ui'
 import { humanizeField } from '@/utils/format'
+import { orderSectionEntries } from '@/utils/sectionOrder'
 import type { TemplateRendererProps } from '../types'
 
 export const DesignerLayout = ({ content }: TemplateRendererProps) => {
@@ -12,7 +13,7 @@ export const DesignerLayout = ({ content }: TemplateRendererProps) => {
       </header>
       <p className="portfolio__prose portfolio__lead">{content.bio}</p>
       <div className="portfolio__grid">
-        {Object.entries(content.sections)
+        {orderSectionEntries(content.sections, content.section_order)
           .filter(([, value]) => Boolean(value))
           .map(([key, value]) => (
             <section key={key} className="portfolio__section">

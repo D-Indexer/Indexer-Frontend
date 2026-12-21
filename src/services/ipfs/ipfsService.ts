@@ -3,6 +3,7 @@ import { knownTemplateMetadata } from '@/data/knownTemplateMetadata'
 import { apiClient } from '@/services/http/client'
 import { toApiError } from '@/services/http/errors'
 import type { PortfolioContent, Template, TemplateMetadata } from '@/types'
+import { isValidSectionOrder } from '@/utils/sectionOrder'
 import { canonicalizeJson } from './canonicalJson'
 import { cidCache } from './cidCache'
 import { cidFromIpfsUri, computeRawCidV1, isRawCidV1, isValidContractCid } from './cid'
@@ -70,6 +71,7 @@ export const isPortfolioContent = (value: unknown): value is PortfolioContent =>
     isStringArray(value.skills) &&
     isStringArray(value.links) &&
     isStringRecord(value.sections) &&
+    (value.section_order === undefined || isValidSectionOrder(value.section_order, Object.keys(value.sections))) &&
     typeof value.updated_at === 'string'
   )
 }
