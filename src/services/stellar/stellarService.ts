@@ -11,6 +11,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk'
 import { env } from '@/config/env'
+import { beginTransaction, endTransaction } from '@/services/transactionActivity'
 import { describeContractError, extractContractErrorCode, getContractErrorCodeString } from './contractErrors'
 import { getNetworkPassphrase } from './network'
 import { WalletError } from './freighterWallet'
@@ -47,6 +48,18 @@ export class TransactionError extends Error {
     this.docsAnchor = options.docsAnchor ?? (this.code ? this.code.toLowerCase() : undefined)
   }
 }
+
+/** Counts each call as an in-flight transaction until it settles (see `services/transactionActivity`). */
+const trackInFlight =
+  <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+  async (...args: A): Promise<R> => {
+    beginTransaction()
+    try {
+      return await fn(...args)
+    } finally {
+      endTransaction()
+    }
+  }
 
 const assertNotAborted = (signal?: AbortSignal) => {
   if (signal?.aborted) throw new TransactionError('Your wallet changed during this action. Nothing was signed.', { code: 'wallet_changed' } as any)
@@ -164,7 +177,7 @@ export const stellarService = {
    * Sequence diagrams (claim, mint, update, public verification) with trust boundaries:
    * `docs/architecture.md#flows`.
    */
-  invoke: async (owner: string, write: FolderWrite, sign: TxSigner, onStage?: (stage: TxStage) => void, signal?: AbortSignal): Promise<TxResult> => {
+  invoke: trackInFlight(async (owner: string, write: FolderWrite, sign: TxSigner, onStage?: (stage: TxStage) => void, signal?: AbortSignal): Promise<TxResult> => {
     const networkPassphrase = getNetworkPassphrase()
     onStage?.('preparing')
     const account = await loadAccount(owner)
@@ -213,7 +226,7 @@ export const stellarService = {
       hash: sent.hash,
       pending: true,
     })
-  },
+  }),
 
   /** Soroban RPC health plus the latest ledger it knows about (used by the status page). */
   getRpcHealth: async (): Promise<{ latestLedger: number; latestLedgerCloseTime: number }> => {
