@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "types": ["node"],
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/tsconfig.scripts.tsbuildinfo"
+  },
+  "include": ["scripts/**/*.mjs"]
+}

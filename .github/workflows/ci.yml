@@ -35,7 +35,7 @@ jobs:
           path: |
             node_modules/.cache/tsbuildinfo
             *.tsbuildinfo
-          key: tsbuildinfo-${{ runner.os }}-node20-${{ hashFiles('tsconfig*.json', 'src/**/*.ts', 'src/**/*.tsx') }}
+          key: tsbuildinfo-${{ runner.os }}-node20-${{ hashFiles('tsconfig*.json', 'src/**/*.ts', 'src/**/*.tsx', 'scripts/**/*.mjs', 'e2e/**/*.ts', '.storybook/**/*.ts', '.storybook/**/*.tsx') }}
           restore-keys: |
             tsbuildinfo-${{ runner.os }}-node20-
       - run: npm run typecheck
