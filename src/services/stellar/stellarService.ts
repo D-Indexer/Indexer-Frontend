@@ -12,6 +12,7 @@ import {
 } from '@stellar/stellar-sdk'
 import { env } from '@/config/env'
 import { describeContractError, extractContractErrorCode, getContractErrorCodeString } from './contractErrors'
+import { ERROR_CATALOG, type TxErrorCode } from '@/services/errors/catalog'
 import { getNetworkPassphrase } from './network'
 import { WalletError } from './freighterWallet'
 
@@ -34,22 +35,23 @@ export interface TxResult {
 export interface PreparedTransactionDetails { xdr: string; hash: string; method: FolderWrite['method'] }
 
 export class TransactionError extends Error {
-  readonly code?: string
+  readonly code?: TxErrorCode
   readonly docsAnchor?: string
 
   constructor(
     message: string,
-    readonly options: { code?: 'unexpected_auth'; contractErrorCode?: number; hash?: string; pending?: boolean } = {},
+    readonly options: { code?: TxErrorCode; contractErrorCode?: number; hash?: string; pending?: boolean } = {},
   ) {
     super(message)
     this.name = 'TransactionError'
-    this.code = options.code ?? (options.contractErrorCode ? getContractErrorCodeString(options.contractErrorCode) : undefined)
-    this.docsAnchor = options.docsAnchor ?? (this.code ? this.code.toLowerCase() : undefined)
+    const resolved = options.code ?? (options.contractErrorCode ? getContractErrorCodeString(options.contractErrorCode) : undefined)
+    this.code = resolved as TxErrorCode | undefined
+    this.docsAnchor = this.code ? ERROR_CATALOG[this.code]?.docsAnchor : undefined
   }
 }
 
 const assertNotAborted = (signal?: AbortSignal) => {
-  if (signal?.aborted) throw new TransactionError('Your wallet changed during this action. Nothing was signed.', { code: 'wallet_changed' } as any)
+  if (signal?.aborted) throw new TransactionError('Your wallet changed during this action. Nothing was signed.', { code: 'FOLDER-WALLET-002' })
 }
 
 /** Source for read-only simulations; it never signs or submits anything. */
@@ -99,7 +101,7 @@ const loadAccount = async (address: string) => {
   } catch (error) {
     if (error instanceof Error && /not found/i.test(error.message)) {
       throw new TransactionError(
-        'This account does not exist on testnet yet. Fund it with Friendbot and try again.', { code: 'account_not_found' },
+        'This account does not exist on testnet yet. Fund it with Friendbot and try again.', { code: 'FOLDER-TX-100' },
       )
     }
     throw new TransactionError(`Could not load your account from Soroban RPC: ${error instanceof Error ? error.message : String(error)}`)
@@ -170,9 +172,9 @@ export const stellarService = {
     const account = await loadAccount(owner)
     const { simulation, tx } = await simulate(account, write.method, toArgs(owner, write))
     const prepared = rpc.assembleTransaction(tx, simulation).build()
-    const operation = prepared.operations[0] as any
+    const operation = prepared.operations[0]
     if (prepared.operations.length !== 1 || operation?.type !== 'invokeHostFunction') {
-      throw new TransactionError('The RPC returned an unexpected transaction operation. Nothing was signed.', { code: 'unexpected_auth' })
+      throw new TransactionError('The RPC returned an unexpected transaction operation. Nothing was signed.', { code: 'FOLDER-TX-100' })
     }
 
     assertNotAborted(signal)
