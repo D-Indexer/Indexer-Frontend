@@ -31,12 +31,16 @@ export const describeVerification = (verification: Verification): { title: strin
   }
 }
 
-export const portfolioVerdict = (portfolio: PublicPortfolio): PortfolioVerdict => {
-  const { title, detail } = describeVerification(portfolio.verification)
+/** Shared by the public page and bulk verification: `verified` needs both the chain check and the loaded content. */
+export const verdictFor = (verification: Verification, contentLoaded: boolean): PortfolioVerdict => {
+  const { title, detail } = describeVerification(verification)
   return {
-    verified: portfolio.verification.status === 'verified' && portfolio.content !== null,
-    status: portfolio.verification.status,
+    verified: verification.status === 'verified' && contentLoaded,
+    status: verification.status,
     title,
     detail,
   }
 }
+
+export const portfolioVerdict = (portfolio: PublicPortfolio): PortfolioVerdict =>
+  verdictFor(portfolio.verification, portfolio.content !== null)
