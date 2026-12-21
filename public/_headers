@@ -1,0 +1,6 @@
+# Clickjacking protection for Cloudflare Pages / Netlify-style hosts. Vite copies public/ into dist/.
+# The embeddable <folder-verify> widget is a script (folder-verify.js), not an iframe, so it is not affected.
+# Hosts that cannot set headers (e.g. IPFS gateways) rely on the runtime guard in useWalletGuard (isFramed).
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
