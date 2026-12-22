@@ -36,8 +36,25 @@ SKIP_SIMPLE_GIT_HOOKS=1 git commit -m "wip"
 SKIP_SIMPLE_GIT_HOOKS=1 git push
 ```
 
-Reinstall after changing the hook config with `npx simple-git-hooks`. Formatting is Prettier with
+Reinstall after changing the hook config with `npx simple-git-hooks`. Because install scripts are
+disabled (see below), `npm ci` does not install the hooks: run `npx simple-git-hooks` once after
+cloning. Formatting is Prettier with
 `.prettierrc.json` (no semicolons, single quotes, 100 columns); run `npm run format` to apply it.
+
+## Supply-chain policy
+
+- **Signatures:** CI runs `npm audit signatures` after `npm ci` and fails on any invalid registry
+  signature or provenance attestation.
+- **Install scripts are off.** `.npmrc` sets `ignore-scripts=true`. The allowlist lives in `.npmrc`
+  and is empty today: esbuild works without its script. To allow a package, add it there, run
+  `npm rebuild <pkg>` in the affected setup, and justify it in the PR.
+- **New direct dependencies** must have Sigstore provenance (the "Built and signed on GitHub
+  Actions" / provenance badge on the package's npm page). If one does not, the PR must say so in
+  its body and explain why it is acceptable. Reviewers check this by hand.
+- **Drill (tampered tarball must fail CI):** on a throwaway branch, change one `integrity` value in
+  `package-lock.json` to a different, well-formed sha512 and push it. The `ci.yml` run must go red.
+  `npm ci` rejects the mismatch with `EINTEGRITY` before `npm audit signatures` runs, so a red run
+  is the expected result. Discard the branch afterwards.
 
 ## Where code goes
 
