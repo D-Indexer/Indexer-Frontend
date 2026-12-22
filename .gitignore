@@ -9,8 +9,6 @@ dist/
 reports/
 
 # Local environment
-.env
-.env.local
 .env.*.local
 
 # Logs
@@ -22,5 +20,5 @@ pnpm-debug.log*
 # Editor and OS files
 .DS_Store
 .idea/
-.vscode/
 dist-embed/
+config.bat
