@@ -11,6 +11,8 @@ import { humanizeField } from '@/utils/format'
 import { fromJsonResume, parseJsonResume, type JsonResumeMappedValues } from '../jsonResume'
 import { getInvalidUrls, isRequired, parseDelimitedList } from '@/utils/validation'
 import { createHistoryState, historyReducer } from '../history'
+import { runPublishChecklist, type PublishChecklistResult } from '../utils/publishChecklist'
+import { PublishChecklist } from './PublishChecklist'
 
 /** Fields every template shares; template-specific fields become free-text sections. */
 const CORE_FIELDS = new Set(['bio', 'skills'])
@@ -153,6 +155,12 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
     updated_at: updatedAt,
   })
 
+  // Pre-publish checklist awaiting the author's acknowledgement; any edit invalidates it.
+  const [pendingChecklist, setPendingChecklist] = useState<{ content: PortfolioContent; result: PublishChecklistResult } | null>(null)
+  useEffect(() => {
+    setPendingChecklist(null)
+  }, [values])
+
   // Pristine relative to the published content: nothing to upload or pay for.
   const [pristine, setPristine] = useState(false)
   useEffect(() => {
@@ -169,6 +177,16 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values, publishedUpdatedAt, isUpdate, portfolio])
+
+  const continueToPublish = async (content: PortfolioContent) => {
+    setPendingChecklist(null)
+    // Updates get a review step against the published version before anything is uploaded or signed.
+    if (isUpdate && published) {
+      setReview({ changes: diffPortfolioContent(published, content), content })
+      return
+    }
+    await publish(content)
+  }
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -188,12 +206,13 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
     if (sameAsPublished) return
     const content = buildContent(new Date().toISOString())
 
-    // Updates get a review step against the published version before anything is uploaded or signed.
-    if (isUpdate && published) {
-      setReview({ changes: diffPortfolioContent(published, content), content })
+    // Errors always stop here. Warnings are shown once; submitting again while they are displayed acknowledges them.
+    const checklist = runPublishChecklist(content, selectedTemplate?.metadata ?? null)
+    if (checklist.errors.length > 0 || (!pendingChecklist && checklist.warnings.length > 0)) {
+      setPendingChecklist({ content, result: checklist })
       return
     }
-    await publish(content)
+    await continueToPublish(content)
   }
 
   if (loadingContent) {
@@ -397,6 +416,13 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
           <p className="form__hint" role="status">
             No changes to publish.
           </p>
+        ) : null}
+        {pendingChecklist ? (
+          <PublishChecklist
+            result={pendingChecklist.result}
+            onEdit={() => setPendingChecklist(null)}
+            onPublish={() => void continueToPublish(pendingChecklist.content)}
+          />
         ) : null}
         <Button type="submit" disabled={tx.busy || Boolean(blockedReason) || pristine}>
           {tx.busy ? 'Publishing…' : isUpdate ? 'Upload and update portfolio' : 'Upload and mint portfolio'}
