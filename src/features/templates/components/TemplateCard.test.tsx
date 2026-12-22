@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { TemplateMetadataStatus, TemplateWithMetadata } from '@/types'
 import { TemplateCard } from './TemplateCard'
@@ -20,6 +20,30 @@ const createTemplate = (status: TemplateMetadataStatus): TemplateWithMetadata =>
           target_industry: 'Tech',
           fields: ['bio'],
         },
+})
+
+describe('TemplateCard preview thumbnail', () => {
+  it('renders AVIF and WebP sources with a lazy, sized, labelled image', () => {
+    const { container } = render(<TemplateCard template={createTemplate('verified')} />)
+    const img = screen.getByRole('img', { name: 'Preview of the Developer template' })
+    expect(img).toHaveAttribute('src', '/template-previews/template-1-480.webp')
+    expect(img).toHaveAttribute('width', '480')
+    expect(img).toHaveAttribute('height', '360')
+    expect(img).toHaveAttribute('loading', 'lazy')
+    expect(img).toHaveAttribute('decoding', 'async')
+
+    const sources = Array.from(container.querySelectorAll('picture > source'))
+    expect(sources.map((source) => source.getAttribute('type'))).toEqual(['image/avif', 'image/webp'])
+    expect(sources[0]).toHaveAttribute('srcset', '/template-previews/template-1-480.avif 480w, /template-previews/template-1-960.avif 960w')
+  })
+
+  it('keeps the reserved box and drops the image when the thumbnail fails to load', () => {
+    const { container } = render(<TemplateCard template={createTemplate('verified')} />)
+    fireEvent.error(screen.getByRole('img', { name: /Preview of the Developer template/ }))
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(container.querySelector('.template-card__preview')).toBeInTheDocument()
+    expect(screen.getByRole('article')).toHaveTextContent('Developer')
+  })
 })
 
 describe('TemplateCard Metadata Integrity Status', () => {

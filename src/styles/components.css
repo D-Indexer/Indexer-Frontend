@@ -252,6 +252,19 @@
   gap: var(--space-4);
 }
 
+.template-card__preview {
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.template-card__preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .template-card__footer {
   display: flex;
   align-items: center;
@@ -1237,6 +1250,38 @@
 .share-dialog__url {
   margin: 0;
   overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.share-dialog__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.share-dialog__badge-preview {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.share-dialog__snippet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 0.85rem;
+}
+
+.share-dialog__snippet textarea {
+  width: 100%;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8rem;
+  resize: vertical;
+}
+
+.share-dialog__note {
+  margin: 0;
   font-size: 0.85rem;
 }
 
