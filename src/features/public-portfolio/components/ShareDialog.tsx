@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui'
 import { drawQrToCanvas, encodeQr, qrToSvg } from '@/utils/qr'
+import { BADGE_ALT, badgeImageUrl, badgeSnippets, type BadgeTheme } from '../badge'
 
 interface ShareDialogProps {
+  folderName: string
   onClose: () => void
   title: string
   url: string
 }
 
-const FOCUSABLE = 'button, [href], input, [tabindex]:not([tabindex="-1"])'
+type ShareTab = 'qr' | 'badge'
+
+const FOCUSABLE = 'button, [href], input, textarea, [tabindex]:not([tabindex="-1"])'
 
 const download = (blob: Blob, filename: string) => {
   const href = URL.createObjectURL(blob)
@@ -19,12 +23,16 @@ const download = (blob: Blob, filename: string) => {
   URL.revokeObjectURL(href)
 }
 
-/** Modal with a QR code for the canonical public URL. Everything is generated locally. */
-export const ShareDialog = ({ onClose, title, url }: ShareDialogProps) => {
+/** Modal with a QR code and an embeddable SVG badge for the canonical public URL. QR codes are generated locally; the badge is served by the backend. */
+export const ShareDialog = ({ folderName, onClose, title, url }: ShareDialogProps) => {
   const dialogRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState('')
+  const [tab, setTab] = useState<ShareTab>('qr')
+  const [theme, setTheme] = useState<BadgeTheme>('light')
   const matrix = useMemo(() => encodeQr(url), [url])
   const svg = useMemo(() => qrToSvg(matrix, `QR code for ${url}`), [matrix, url])
+  const imageUrl = useMemo(() => badgeImageUrl(folderName, theme), [folderName, theme])
+  const snippets = useMemo(() => badgeSnippets(imageUrl, url), [imageUrl, url])
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   useEffect(() => {
@@ -74,12 +82,12 @@ export const ShareDialog = ({ onClose, title, url }: ShareDialogProps) => {
     }
   }
 
-  const copy = async () => {
+  const copyText = async (text: string, copied: string, failed: string) => {
     try {
-      await navigator.clipboard.writeText(url)
-      setStatus('Link copied')
+      await navigator.clipboard.writeText(text)
+      setStatus(copied)
     } catch {
-      setStatus('Could not copy the link')
+      setStatus(failed)
     }
   }
 
@@ -94,23 +102,93 @@ export const ShareDialog = ({ onClose, title, url }: ShareDialogProps) => {
         onKeyDown={onKeyDown}
       >
         <h2 id="share-dialog-title">Share {title}</h2>
-        <div className="share-dialog__qr" dangerouslySetInnerHTML={{ __html: svg }} />
-        <p className="mono share-dialog__url">{url}</p>
+        <div className="cluster" role="tablist" aria-label="Share options">
+          <Button
+            type="button"
+            role="tab"
+            id="share-tab-qr"
+            aria-selected={tab === 'qr'}
+            aria-controls="share-panel-qr"
+            variant={tab === 'qr' ? 'primary' : 'secondary'}
+            onClick={() => setTab('qr')}
+          >
+            QR code
+          </Button>
+          <Button
+            type="button"
+            role="tab"
+            id="share-tab-badge"
+            aria-selected={tab === 'badge'}
+            aria-controls="share-panel-badge"
+            variant={tab === 'badge' ? 'primary' : 'secondary'}
+            onClick={() => setTab('badge')}
+          >
+            Badge
+          </Button>
+        </div>
+
+        {tab === 'qr' ? (
+          <div id="share-panel-qr" role="tabpanel" aria-labelledby="share-tab-qr" className="share-dialog__panel">
+            <div className="share-dialog__qr" dangerouslySetInnerHTML={{ __html: svg }} />
+            <p className="mono share-dialog__url">{url}</p>
+            <div className="cluster">
+              <Button type="button" variant="secondary" onClick={downloadSvg}>
+                Download SVG
+              </Button>
+              <Button type="button" variant="secondary" onClick={downloadPng}>
+                Download PNG
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => void copyText(url, 'Link copied', 'Could not copy the link')}>
+                Copy link
+              </Button>
+              {canShare ? (
+                <Button type="button" variant="secondary" onClick={() => void share()}>
+                  Share via…
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <div id="share-panel-badge" role="tabpanel" aria-labelledby="share-tab-badge" className="share-dialog__panel">
+            <fieldset className="share-dialog__theme">
+              <legend>Theme</legend>
+              <label>
+                <input type="radio" name="badge-theme" value="light" checked={theme === 'light'} onChange={() => setTheme('light')} /> Light
+              </label>
+              <label>
+                <input type="radio" name="badge-theme" value="dark" checked={theme === 'dark'} onChange={() => setTheme('dark')} /> Dark
+              </label>
+            </fieldset>
+            <img className="share-dialog__badge-preview" src={imageUrl} alt={`${BADGE_ALT} preview`} />
+            <label className="share-dialog__snippet">
+              <span>Markdown</span>
+              <textarea readOnly rows={2} value={snippets.markdown} />
+            </label>
+            <div className="cluster">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void copyText(snippets.markdown, 'Markdown copied', 'Could not copy the Markdown')}
+              >
+                Copy Markdown
+              </Button>
+            </div>
+            <label className="share-dialog__snippet">
+              <span>HTML</span>
+              <textarea readOnly rows={2} value={snippets.html} />
+            </label>
+            <div className="cluster">
+              <Button type="button" variant="secondary" onClick={() => void copyText(snippets.html, 'HTML copied', 'Could not copy the HTML')}>
+                Copy HTML
+              </Button>
+            </div>
+            <p className="muted share-dialog__note">
+              The badge shows the verification result from the Folder backend. The linked page is the source you can verify.
+            </p>
+          </div>
+        )}
+
         <div className="cluster">
-          <Button type="button" variant="secondary" onClick={downloadSvg}>
-            Download SVG
-          </Button>
-          <Button type="button" variant="secondary" onClick={downloadPng}>
-            Download PNG
-          </Button>
-          <Button type="button" variant="secondary" onClick={() => void copy()}>
-            Copy link
-          </Button>
-          {canShare ? (
-            <Button type="button" variant="secondary" onClick={() => void share()}>
-              Share via…
-            </Button>
-          ) : null}
           <Button type="button" onClick={onClose}>
             Close
           </Button>
