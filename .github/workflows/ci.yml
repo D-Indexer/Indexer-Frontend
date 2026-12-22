@@ -125,20 +125,36 @@ jobs:
             core.info(body)
       - run: npm run build
 
+  supply-chain:
+    name: supply chain (node 20)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      # Fails on any invalid registry signature or provenance attestation for the locked tree.
+      - name: Verify registry signatures and provenance
+        run: npm audit signatures
+
   # Single required status check: branch protection only needs "ci-required".
   ci-required:
     name: ci-required
     if: always()
-    needs: [typecheck, lint, test, build]
+    needs: [typecheck, lint, test, build, supply-chain]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Fail if any job did not succeed
         run: |
-          echo "typecheck: ${{ needs.typecheck.result }}"
-          echo "lint:      ${{ needs.lint.result }}"
-          echo "test:      ${{ needs.test.result }}"
-          echo "build:     ${{ needs.build.result }}"
+          echo "typecheck:    ${{ needs.typecheck.result }}"
+          echo "lint:         ${{ needs.lint.result }}"
+          echo "test:         ${{ needs.test.result }}"
+          echo "build:        ${{ needs.build.result }}"
+          echo "supply-chain: ${{ needs.supply-chain.result }}"
           if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "true" ]; then
             echo "::error::One or more CI jobs did not succeed."
             exit 1
