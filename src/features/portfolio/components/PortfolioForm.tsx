@@ -1,16 +1,21 @@
-import { useEffect, useReducer, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useReducer, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { FormField } from '@/components/forms'
 import { Button, Card, ExternalLink, LoadingState, Markdown } from '@/components/ui'
 import { TxStatus, useContractTx } from '@/features/transactions'
 import { useWalletGuard } from '@/features/wallet'
 import { useTemplates } from '@/hooks'
-import { folderData, ipfsService } from '@/services'
+import { folderData, ipfsService, stellarService } from '@/services'
 import { computePortfolioCid } from '@/services/ipfs/ipfsService'
-import type { Folder, Portfolio, PortfolioContent } from '@/types'
-import { humanizeField } from '@/utils/format'
+import type { FolderWrite } from '@/services/stellar/stellarService'
+import type { Folder, Portfolio, PortfolioContent, PortfolioLink } from '@/types'
+import { humanizeField, sanitizeDisplayText } from '@/utils/format'
+import { getPortfolioLinkError, getPortfolioLinks, inferPortfolioLinkKind, serializePortfolioLinks } from '@/utils/portfolioLinks'
+import { isRequired, parseDelimitedList } from '@/utils/validation'
 import { fromJsonResume, parseJsonResume, type JsonResumeMappedValues } from '../jsonResume'
-import { getInvalidUrls, isRequired, parseDelimitedList } from '@/utils/validation'
 import { createHistoryState, historyReducer } from '../history'
+import { diffPortfolioContent, type FieldChange } from '../utils/diffPortfolioContent'
+import { DiffReview } from './DiffReview'
+import { LinksEditor } from './LinksEditor'
 
 /** Fields every template shares; template-specific fields become free-text sections. */
 const CORE_FIELDS = new Set(['bio', 'skills'])
@@ -21,7 +26,8 @@ interface FormValues {
   links: PortfolioLink[]
   name: string
   sections: Record<string, string>
-  skills: string[]
+  /** Comma-separated, as typed. */
+  skills: string
   templateId: string
 }
 
@@ -33,7 +39,7 @@ const emptyValues = (templateId: string): FormValues => ({
   links: [],
   name: '',
   sections: {},
-  skills: [],
+  skills: '',
   templateId,
 })
 
@@ -43,7 +49,7 @@ const fromContent = (content: PortfolioContent, templateId: string): FormValues 
   links: getPortfolioLinks(content),
   name: content.name ?? '',
   sections: content.sections ?? {},
-  skills: content.skills ?? [],
+  skills: (content.skills ?? []).join(', '),
   templateId,
 })
 
@@ -81,7 +87,17 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
   const [errors, setErrors] = useState<FormErrors>({})
   const [contentNotice, setContentNotice] = useState<string | null>(null)
   const [loadingContent, setLoadingContent] = useState(isUpdate)
+  const [published, setPublished] = useState<PortfolioContent | null>(null)
   const [publishedUpdatedAt, setPublishedUpdatedAt] = useState<string | null>(null)
+  const [baseCid, setBaseCid] = useState<string | null>(null)
+  const [review, setReview] = useState<{ changes: FieldChange[]; content: PortfolioContent } | null>(null)
+  const [importPreview, setImportPreview] = useState<JsonResumeMappedValues | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
+  const [pristine, setPristine] = useState(false)
+
+  /** Records an edit in the undo history; consecutive edits to the same field are coalesced. */
+  const setValues = (update: (current: FormValues) => FormValues, field: string) =>
+    dispatchHistory({ type: 'edit', field, timestamp: Date.now(), update })
 
   useEffect(() => {
     if (!portfolio) return undefined
@@ -99,8 +115,9 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
       .getPortfolioContent(portfolio.ipfsCid)
       .then((content) => {
         if (active) {
-          setValues(fromContent(content, String(portfolio.templateId)))
+          setPublished(content)
           setPublishedUpdatedAt(content.updated_at)
+          dispatchHistory({ type: 'reset', value: fromContent(content, String(portfolio.templateId)) })
         }
       })
       .catch((error: unknown) => {
@@ -135,26 +152,29 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
   const selectedTemplate = templates.data?.find((template) => String(template.id) === values.templateId)
   const sectionFields = (selectedTemplate?.metadata?.fields ?? []).filter((field) => !CORE_FIELDS.has(field))
 
-  const set = (key: Exclude<keyof FormValues, 'sections' | 'links'>) => (event: { target: { value: string } }) =>
-    setValues((current) => ({ ...current, [key]: event.target.value }))
+  const set = (key: 'bio' | 'headline' | 'name' | 'skills' | 'templateId') => (event: { target: { value: string } }) =>
+    setValues((current) => ({ ...current, [key]: event.target.value }), key)
 
-  const buildContent = (updatedAt: string): PortfolioContent => ({
-    schema_version: 1,
-    folder: folder.name,
-    template_id: Number(values.templateId),
-    name: values.name.trim(),
-    headline: values.headline.trim(),
-    bio: values.bio.trim(),
-    skills: parseDelimitedList(values.skills),
-    links: parseDelimitedList(values.links),
-    sections: Object.fromEntries(
-      sectionFields.map((field) => [field, (values.sections[field] ?? '').trim()]).filter(([, value]) => value),
-    ),
-    updated_at: updatedAt,
-  })
+  const buildContent = (updatedAt: string): PortfolioContent => {
+    const links = serializePortfolioLinks(values.links)
+    return {
+      schema_version: 1,
+      folder: folder.name,
+      template_id: Number(values.templateId),
+      name: values.name.trim(),
+      headline: values.headline.trim(),
+      bio: values.bio.trim(),
+      skills: parseDelimitedList(values.skills),
+      links: links.map((link) => link.url),
+      link_meta: links,
+      sections: Object.fromEntries(
+        sectionFields.map((field) => [field, (values.sections[field] ?? '').trim()]).filter(([, value]) => value),
+      ),
+      updated_at: updatedAt,
+    }
+  }
 
   // Pristine relative to the published content: nothing to upload or pay for.
-  const [pristine, setPristine] = useState(false)
   useEffect(() => {
     if (!isUpdate || publishedUpdatedAt === null) {
       setPristine(false)
@@ -170,6 +190,25 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values, publishedUpdatedAt, isUpdate, portfolio])
 
+  /** Uploads the content, then sends the matching contract write. `overwrite` skips the concurrent-edit check. */
+  const publish = async (content: PortfolioContent, overwrite = false) => {
+    const result = await tx.run(
+      owner,
+      async (markUploading): Promise<FolderWrite> => {
+        markUploading()
+        const ipfsCid = await ipfsService.uploadPortfolioContent(content)
+        return isUpdate
+          ? { method: 'update_portfolio', ipfsCid }
+          : { method: 'mint_portfolio', templateId: content.template_id, ipfsCid }
+      },
+      { baseCid: isUpdate && !overwrite ? baseCid : null },
+    )
+    if (result) {
+      setReview(null)
+      onPublished(result.hash)
+    }
+  }
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     const nextErrors = validate(values)
@@ -182,7 +221,6 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
       return
     }
 
-    const templateId = Number(values.templateId)
     // Reuse the published timestamp when nothing else changed, so identical content keeps its CID.
     const sameAsPublished = isUpdate && publishedUpdatedAt !== null && (await computePortfolioCid(buildContent(publishedUpdatedAt))) === portfolio.ipfsCid
     if (sameAsPublished) return
@@ -194,6 +232,43 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
       return
     }
     await publish(content)
+  }
+
+  const handleHistoryShortcut = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return
+    event.preventDefault()
+    dispatchHistory({ type: event.shiftKey ? 'redo' : 'undo' })
+  }
+
+  const handleJsonResume = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    setImportError(null)
+    setImportPreview(null)
+    if (!file) return
+    try {
+      const doc = parseJsonResume(await file.text())
+      setImportPreview(fromJsonResume(doc, selectedTemplate ?? null))
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'resume.json could not be imported.')
+    }
+  }
+
+  const confirmImport = () => {
+    if (!importPreview) return
+    const { name, headline, bio, skills, links, sections } = importPreview
+    setValues(
+      (current) => ({
+        ...current,
+        name,
+        headline,
+        bio,
+        skills,
+        links: parseDelimitedList(links).map((url) => ({ kind: inferPortfolioLinkKind(url), url, label: '' })),
+        sections: { ...current.sections, ...sections },
+      }),
+      'import',
+    )
+    setImportPreview(null)
   }
 
   if (loadingContent) {
@@ -367,7 +442,7 @@ export const PortfolioForm = ({ folder, initialTemplateId, onPublished, owner, p
           id="portfolio-links"
           value={values.links}
           error={errors.links}
-          onChange={(links) => setValues((current) => ({ ...current, links }))}
+          onChange={(links) => setValues((current) => ({ ...current, links }), 'links')}
         />
 
         {sectionFields.map((field) => (

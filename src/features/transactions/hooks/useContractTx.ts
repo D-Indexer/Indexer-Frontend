@@ -1,7 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
-import { freighterWallet, toApiError } from '@/services'
-import { stellarService, TransactionError, type FolderWrite, type TxResult, type TxStage } from '@/services/stellar/stellarService'
+import { toApiError, useServices } from '@/services'
+import { TransactionError, type FolderWrite, type PreparedTransactionDetails, type TxResult, type TxStage } from '@/services/stellar/stellarService'
 import { useWalletStore } from '@/store'
+import { useActivityStore } from '../activityStore'
+import { emit } from '../events'
 
 export type FlowStage = 'idle' | 'uploading' | TxStage | 'done' | 'failed' | 'conflict'
 
@@ -17,7 +19,12 @@ export interface ContractTxState {
   prepared: PreparedTransactionDetails | null
 }
 
-const initialState: ContractTxState = { error: null, hash: null, stage: 'idle', prepared: null }
+export interface RunOptions {
+  /** CID the edit is based on; the write is refused with a conflict when the on-chain CID has moved on. */
+  baseCid?: string | null
+}
+
+const initialState: ContractTxState = { conflict: null, error: null, hash: null, method: null, stage: 'idle', prepared: null }
 
 /** Maps a confirmed contract write to its typed domain event. */
 const emitConfirmedWrite = (owner: string, write: FolderWrite, result: TxResult) => {
@@ -59,6 +66,7 @@ export const useContractTx = () => {
     const unsubscribe = useWalletStore.subscribe((current) => {
       if (current.address !== initialWallet.address || current.networkPassphrase !== initialWallet.networkPassphrase) controller.abort()
     })
+    let activityId: string | undefined
     setState({ ...initialState, stage: 'preparing' })
     try {
       if (options.baseCid) {
@@ -69,6 +77,7 @@ export const useContractTx = () => {
         }
       }
       const write = await prepare(() => setState((current) => ({ ...current, stage: 'uploading' })))
+      setState((current) => ({ ...current, method: write.method }))
       activityId = addActivity({
         address: owner,
         method: write.method,
@@ -80,13 +89,13 @@ export const useContractTx = () => {
         setState((current) => ({ ...current, stage })),
         controller.signal,
       )
-      setState({ error: null, hash: result.hash, stage: 'done' })
+      setState({ ...initialState, hash: result.hash, stage: 'done' })
       emitConfirmedWrite(owner, write, result)
       return result
     } catch (error) {
       const hash = error instanceof TransactionError ? (error.options.hash ?? null) : null
       const message = toApiError(error).message
-      setState({ error: message, hash, stage: 'failed' })
+      setState({ ...initialState, error: message, hash, stage: 'failed' })
       if (activityId) {
         updateActivity(activityId, owner, { status: 'failed', hash, error: message })
       }
@@ -95,10 +104,7 @@ export const useContractTx = () => {
       unsubscribe()
       running.current = false
     }
-
-    // Fallback when Web Locks API is not available
-    return execute()
-  }, [])
+  }, [addActivity, freighterWallet, stellarService, updateActivity])
 
   const reset = useCallback(() => setState(initialState), [])
 
