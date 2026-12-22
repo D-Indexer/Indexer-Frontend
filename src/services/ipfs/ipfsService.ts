@@ -2,7 +2,7 @@ import { env } from '@/config/env'
 import { knownTemplateMetadata } from '@/data/knownTemplateMetadata'
 import { apiClient } from '@/services/http/client'
 import { toApiError } from '@/services/http/errors'
-import type { PortfolioContent, Template, TemplateMetadata } from '@/types'
+import type { PortfolioContent, PortfolioLink, PortfolioLinkKind, Template, TemplateMetadata } from '@/types'
 import { canonicalizeJson } from './canonicalJson'
 import { cidCache } from './cidCache'
 import { cidFromIpfsUri, computeRawCidV1, isRawCidV1, isValidContractCid } from './cid'
@@ -56,6 +56,14 @@ const invalidShape = (what: string): never => {
   throw new IpfsError(`The document is not a valid ${what}.`, 'invalid_shape')
 }
 
+const PORTFOLIO_LINK_KINDS: readonly PortfolioLinkKind[] = ['github', 'linkedin', 'website', 'email', 'other']
+
+const isPortfolioLink = (value: unknown): value is PortfolioLink =>
+  isRecord(value) &&
+  PORTFOLIO_LINK_KINDS.includes(value.kind as PortfolioLinkKind) &&
+  typeof value.url === 'string' &&
+  typeof value.label === 'string'
+
 /** Structural guard for a portfolio document pinned to IPFS. */
 export const isPortfolioContent = (value: unknown): value is PortfolioContent => {
   if (!isRecord(value)) return false
@@ -69,7 +77,9 @@ export const isPortfolioContent = (value: unknown): value is PortfolioContent =>
     typeof value.bio === 'string' &&
     isStringArray(value.skills) &&
     isStringArray(value.links) &&
+    (value.link_meta === undefined || (Array.isArray(value.link_meta) && value.link_meta.every(isPortfolioLink))) &&
     isStringRecord(value.sections) &&
+    (value.content_format === undefined || value.content_format === 'markdown') &&
     typeof value.updated_at === 'string'
   )
 }

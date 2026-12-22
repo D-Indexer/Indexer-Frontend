@@ -162,6 +162,15 @@ describe('document guards', () => {
     expect(isPortfolioContent(null)).toBe(false)
   })
 
+  it('validates link_meta and content_format when present', () => {
+    const link = { kind: 'github', url: 'https://github.com/D-Indexer', label: 'GitHub' }
+    expect(isPortfolioContent({ ...content, link_meta: [link], content_format: 'markdown' })).toBe(true)
+    expect(isPortfolioContent({ ...content, link_meta: [{ ...link, kind: 'myspace' }] })).toBe(false)
+    expect(isPortfolioContent({ ...content, link_meta: [{ kind: 'github', url: 'x' }] })).toBe(false)
+    expect(isPortfolioContent({ ...content, link_meta: 'nope' })).toBe(false)
+    expect(isPortfolioContent({ ...content, content_format: 'html' })).toBe(false)
+  })
+
   it('accepts valid template metadata and rejects a malformed one', () => {
     const metadata = {
       schema_version: 1,
