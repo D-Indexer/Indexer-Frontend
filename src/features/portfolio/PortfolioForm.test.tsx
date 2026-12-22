@@ -88,6 +88,8 @@ describe('PortfolioForm', () => {
     await userEvent.type(screen.getByLabelText('Link 1 label'), 'GitHub')
     await userEvent.type(screen.getByLabelText('Projects'), 'Folder')
     await userEvent.click(screen.getByRole('button', { name: 'Upload and mint portfolio' }))
+    // Template field "Github" is empty in this fixture, so the checklist asks for acknowledgement first.
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish anyway' }))
 
     expect(upload).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -125,6 +127,7 @@ describe('PortfolioForm', () => {
     expect(screen.getByLabelText(/Template/)).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Upload and update portfolio' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish anyway' }))
     expect(invoke).not.toHaveBeenCalled()
     expect(screen.getByRole('heading', { name: 'Review your changes' })).toBeInTheDocument()
     expect(screen.getByText(/No changes compared/)).toBeInTheDocument()
@@ -159,6 +162,23 @@ describe('PortfolioForm', () => {
     expect(screen.getByLabelText(/^Name/)).toHaveValue('Existing Name')
   })
 
+  it('lists pre-publish warnings and publishes only after they are acknowledged', async () => {
+    render(<PortfolioForm owner={OWNER} folder={buildFolder()} portfolio={null} initialTemplateId="1" onPublished={vi.fn()} />)
+    await screen.findByRole('option', { name: 'Developer (#1)' })
+    await userEvent.type(screen.getByLabelText(/^Name/), 'Jane Doe')
+    await userEvent.type(screen.getByLabelText(/^Bio/), 'Short bio.')
+    await userEvent.click(screen.getByRole('button', { name: 'Upload and mint portfolio' }))
+
+    const checklist = await screen.findByRole('region', { name: 'Before you publish' })
+    expect(checklist).toHaveTextContent('The template field “Github” is empty.')
+    expect(checklist).toHaveTextContent('The bio is 10 characters')
+    expect(upload).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit first' }))
+    expect(screen.queryByRole('region', { name: 'Before you publish' })).not.toBeInTheDocument()
+    expect(upload).not.toHaveBeenCalled()
+  })
+
   it('surfaces upload failures without sending a transaction', async () => {
     upload.mockRejectedValue(new Error('Indexer-Backend currently only accepts images and PDFs'))
     render(<PortfolioForm owner={OWNER} folder={buildFolder()} portfolio={null} initialTemplateId="1" onPublished={vi.fn()} />)
@@ -166,6 +186,7 @@ describe('PortfolioForm', () => {
     await userEvent.type(screen.getByLabelText(/^Name/), 'Jane')
     await userEvent.type(screen.getByLabelText(/^Bio/), 'Bio')
     await userEvent.click(screen.getByRole('button', { name: 'Upload and mint portfolio' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Publish anyway' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('only accepts images and PDFs')
     expect(invoke).not.toHaveBeenCalled()
   })
@@ -179,6 +200,7 @@ describe('PortfolioForm', () => {
       await screen.findByDisplayValue('Old bio')
       await userEvent.type(screen.getByLabelText(/^Bio/), ' edited')
       await userEvent.click(screen.getByRole('button', { name: 'Upload and update portfolio' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Publish anyway' }))
       onChain.mockResolvedValue({ ipfsCid: CID_V2, templateId: 1, mintedAt: 0 })
     }
 
