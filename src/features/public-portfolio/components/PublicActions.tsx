@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui'
+import { env } from '@/config/env'
 import { appRoutes } from '@/config/routes'
 import { createProofBundle, downloadJson } from '../downloadProof'
 import type { Verification } from '../hooks/usePublicPortfolio'
@@ -46,7 +47,15 @@ export const PublicActions = ({ folderName, proof }: PublicActionsProps) => {
           {proofError}
         </span>
       ) : null}
-      {shareOpen ? <ShareDialog title={folderName} url={canonicalUrl} onClose={() => setShareOpen(false)} /> : null}
+      {shareOpen ? (
+        <ShareDialog
+          title={folderName}
+          folderName={folderName}
+          badgeBaseUrl={env.apiUrl}
+          url={canonicalUrl}
+          onClose={() => setShareOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }

@@ -64,6 +64,7 @@ export const isPortfolioContent = (value: unknown): value is PortfolioContent =>
     typeof value.folder === 'string' &&
     typeof value.template_id === 'number' &&
     Number.isInteger(value.template_id) &&
+    (value.template_version === undefined || typeof value.template_version === 'string') &&
     typeof value.name === 'string' &&
     typeof value.headline === 'string' &&
     typeof value.bio === 'string' &&

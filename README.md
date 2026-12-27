@@ -132,7 +132,7 @@ changed files in the job summary.
    SHA-256 of the uploaded bytes, and is then anchored with `mint_portfolio(owner, template_id, cid)`.
 3. **Update**: same as mint, using `update_portfolio(owner, cid)`.
 4. **Verify**: `/p/<name>.folder` resolves the owner through the indexer, calls `verify_portfolio`
-   and `get_portfolio` on-chain, and renders the IPFS content with its template.
+   and `get_portfolio` on-chain, and renders the IPFS content with its template. Each publish records the renderer version as `template_version`, so an existing portfolio keeps its major version until the owner re-publishes to upgrade.
 
 See [docs/architecture.md](docs/architecture.md) for the module layout.
 

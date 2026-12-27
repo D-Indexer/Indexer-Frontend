@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Badge, Card, Identifier } from '@/components/ui'
 import { cidFromIpfsUri, ipfsService } from '@/services'
 import type { TemplateWithMetadata } from '@/types'
 import { humanizeField, sanitizeDisplayText } from '@/utils/format'
+import { TEMPLATE_PREVIEW_SIZE, templatePreviewSrcSet, templatePreviewUrl } from '../previews'
 
 interface TemplateCardProps {
   action?: React.ReactNode
@@ -24,9 +26,28 @@ export const TemplateCard = ({ action, headingLevel = 2, template }: TemplateCar
   const headingId = `template-${template.id}-title`
   const isMismatch = metadataStatus === 'mismatch'
   const statusInfo = statusBadges[metadataStatus] ?? statusBadges.unverified
+  const templateName = sanitizeDisplayText(metadata?.name ?? `Template ${template.id}`, 120)
+  const [previewMissing, setPreviewMissing] = useState(false)
 
   return (
     <Card className={`template-card ${isMismatch ? 'template-card--disabled opacity-75' : ''}`} aria-labelledby={headingId} role="article">
+      <div className="template-card__preview" style={{ aspectRatio: `${TEMPLATE_PREVIEW_SIZE.width} / ${TEMPLATE_PREVIEW_SIZE.height}` }}>
+        {previewMissing ? null : (
+          <picture>
+            <source type="image/avif" srcSet={templatePreviewSrcSet(template.id, 'avif')} sizes="(min-width: 60rem) 33vw, 100vw" />
+            <source type="image/webp" srcSet={templatePreviewSrcSet(template.id, 'webp')} sizes="(min-width: 60rem) 33vw, 100vw" />
+            <img
+              src={templatePreviewUrl(template.id, TEMPLATE_PREVIEW_SIZE.width, 'webp')}
+              width={TEMPLATE_PREVIEW_SIZE.width}
+              height={TEMPLATE_PREVIEW_SIZE.height}
+              alt={`Preview of the ${templateName} template`}
+              loading="lazy"
+              decoding="async"
+              onError={() => setPreviewMissing(true)}
+            />
+          </picture>
+        )}
+      </div>
       <div className="cluster">
         <Badge>Template #{template.id}</Badge>
         {metadata ? (

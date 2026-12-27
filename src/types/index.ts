@@ -71,6 +71,8 @@ export interface PortfolioContent {
   schema_version: 1
   folder: string
   template_id: number
+  /** Renderer version (`major.minor.patch`) the document was published against; absent on legacy documents. */
+  template_version?: string
   name: string
   headline: string
   bio: string
