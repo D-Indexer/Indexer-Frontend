@@ -48,6 +48,7 @@ export const PublicPortfolioPage = () => {
             <PublicActions
               folderName={folderName}
               proof={portfolio.cid ? { cid: portfolio.cid, owner: portfolio.folder.owner, verification: portfolio.verification } : undefined}
+              content={portfolio.content ?? undefined}
             />
             <VerificationBadge owner={portfolio.folder.owner} verification={portfolio.verification} />
             <DivergenceNotice divergence={portfolio.divergence} />

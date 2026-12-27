@@ -16,11 +16,15 @@ export const createProofBundle = async (args: {
   return buildProofBundle({ ...args, contentBytes, contract: stellarService.getContractId(), ...ledger })
 }
 
-export const downloadJson = (value: unknown, filename: string) => {
-  const href = URL.createObjectURL(new Blob([`${JSON.stringify(value, null, 2)}\n`], { type: 'application/json' }))
+export const downloadText = (text: string, filename: string, mimeType: string) => {
+  const href = URL.createObjectURL(new Blob([text], { type: mimeType }))
   const link = document.createElement('a')
   link.href = href
   link.download = filename
   link.click()
   URL.revokeObjectURL(href)
+}
+
+export const downloadJson = (value: unknown, filename: string) => {
+  downloadText(`${JSON.stringify(value, null, 2)}\n`, filename, 'application/json')
 }
