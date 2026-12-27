@@ -46,7 +46,9 @@ export const PublicActions = ({ folderName, proof }: PublicActionsProps) => {
           {proofError}
         </span>
       ) : null}
-      {shareOpen ? <ShareDialog title={folderName} url={canonicalUrl} onClose={() => setShareOpen(false)} /> : null}
+      {shareOpen ? (
+        <ShareDialog folderName={folderName} title={folderName} url={canonicalUrl} onClose={() => setShareOpen(false)} />
+      ) : null}
     </div>
   )
 }

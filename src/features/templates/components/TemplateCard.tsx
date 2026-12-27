@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Badge, Card, Identifier } from '@/components/ui'
 import { cidFromIpfsUri, ipfsService } from '@/services'
 import type { TemplateWithMetadata } from '@/types'
 import { humanizeField, sanitizeDisplayText } from '@/utils/format'
+import { TEMPLATE_PREVIEW_HEIGHT_RATIO, TEMPLATE_PREVIEW_WIDTHS, templatePreviewPath, templatePreviewSrcSet } from '../previews'
 
 interface TemplateCardProps {
   action?: React.ReactNode
@@ -24,9 +26,33 @@ export const TemplateCard = ({ action, headingLevel = 2, template }: TemplateCar
   const headingId = `template-${template.id}-title`
   const isMismatch = metadataStatus === 'mismatch'
   const statusInfo = statusBadges[metadataStatus] ?? statusBadges.unverified
+  // Thumbnails are generated per template; unknown ids (or a failed request) keep the reserved box empty.
+  const [previewFailed, setPreviewFailed] = useState(false)
+  const previewName = sanitizeDisplayText(metadata?.name ?? `Template ${template.id}`, 120)
+  const previewWidth = TEMPLATE_PREVIEW_WIDTHS[0]
 
   return (
     <Card className={`template-card ${isMismatch ? 'template-card--disabled opacity-75' : ''}`} aria-labelledby={headingId} role="article">
+      <div
+        className="template-card__preview"
+        style={{ aspectRatio: `${previewWidth} / ${previewWidth * TEMPLATE_PREVIEW_HEIGHT_RATIO}` }}
+      >
+        {previewFailed ? null : (
+          <picture>
+            <source type="image/avif" srcSet={templatePreviewSrcSet(template.id, 'avif')} sizes="(min-width: 960px) 33vw, 100vw" />
+            <source type="image/webp" srcSet={templatePreviewSrcSet(template.id, 'webp')} sizes="(min-width: 960px) 33vw, 100vw" />
+            <img
+              src={templatePreviewPath(template.id, previewWidth, 'webp')}
+              width={previewWidth}
+              height={previewWidth * TEMPLATE_PREVIEW_HEIGHT_RATIO}
+              alt={`Preview of the ${previewName} template`}
+              loading="lazy"
+              decoding="async"
+              onError={() => setPreviewFailed(true)}
+            />
+          </picture>
+        )}
+      </div>
       <div className="cluster">
         <Badge>Template #{template.id}</Badge>
         {metadata ? (
