@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button } from '@/components/ui'
+import { Button, TrustedSvg } from '@/components/ui'
 import { drawQrToCanvas, encodeQr, qrToSvg } from '@/utils/qr'
 
 interface ShareDialogProps {
@@ -94,7 +94,7 @@ export const ShareDialog = ({ onClose, title, url }: ShareDialogProps) => {
         onKeyDown={onKeyDown}
       >
         <h2 id="share-dialog-title">Share {title}</h2>
-        <div className="share-dialog__qr" dangerouslySetInnerHTML={{ __html: svg }} />
+        <TrustedSvg className="share-dialog__qr" svg={svg} />
         <p className="mono share-dialog__url">{url}</p>
         <div className="cluster">
           <Button type="button" variant="secondary" onClick={downloadSvg}>

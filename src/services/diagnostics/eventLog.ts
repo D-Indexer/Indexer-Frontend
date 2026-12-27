@@ -4,7 +4,7 @@
  * unless the user copies it.
  */
 
-export type ServiceEventKind = 'backend' | 'ipfs' | 'rpc' | 'wallet'
+export type ServiceEventKind = 'backend' | 'ipfs' | 'rpc' | 'wallet' | 'csp'
 
 export interface ServiceEvent {
   /** Monotonic id, useful to order events that share a timestamp. */

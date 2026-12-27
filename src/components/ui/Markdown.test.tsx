@@ -6,6 +6,7 @@ const ALLOWED_TAGS = new Set(['DIV', 'P', 'H3', 'H4', 'H5', 'H6', 'EM', 'STRONG'
 
 const dom = (source: string) => {
   const root = document.createElement('div')
+  // eslint-disable-next-line no-restricted-properties -- test-only: parses our own static markup into a node
   root.innerHTML = renderToStaticMarkup(<Markdown source={source} />)
   return root
 }
