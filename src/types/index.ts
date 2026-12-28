@@ -32,6 +32,16 @@ export interface PortfolioPage {
   nextCursor: string | null
 }
 
+/** Optional server-side filters for `GET /portfolios` (docs/explore-api.md). */
+export interface ExploreFilters {
+  /** Name prefix matched against the owner's Folder name. */
+  q?: string
+  /** Template id. */
+  template?: number
+  /** Skill tag. */
+  skill?: string
+}
+
 /** A registered template (`tmpl_reg`). */
 export interface Template {
   id: number

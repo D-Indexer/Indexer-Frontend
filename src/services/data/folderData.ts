@@ -5,7 +5,14 @@ import { folderApi } from '@/services/folders/folderApi'
 import { ipfsService, isPortfolioContent } from '@/services/ipfs/ipfsService'
 import { portfolioApi } from '@/services/portfolio/portfolioApi'
 import { templateApi } from '@/services/templates/templateApi'
-import type { Folder, Portfolio, PortfolioPage, PortfolioContent, TemplateWithMetadata } from '@/types'
+import type {
+  ExploreFilters,
+  Folder,
+  Portfolio,
+  PortfolioPage,
+  PortfolioContent,
+  TemplateWithMetadata,
+} from '@/types'
 
 /**
  * The single read path for Folder data. Uses Indexer-Backend + IPFS, or the demo fixtures when
@@ -45,11 +52,21 @@ export const folderData = {
   getPortfolio: async (owner: string): Promise<Portfolio | null> =>
     env.demoMode ? { ...demoPortfolio, owner } : portfolioApi.getByOwner(owner),
 
-  listPortfolios: async (cursor: string | null, limit: number): Promise<PortfolioPage> => {
-    if (!env.demoMode) return portfolioApi.list(cursor, limit)
+  listPortfolios: async (
+    cursor: string | null,
+    limit: number,
+    filters: ExploreFilters = {},
+  ): Promise<PortfolioPage> => {
+    if (!env.demoMode) return portfolioApi.list(cursor, limit, filters)
+    const q = filters.q?.toLowerCase()
+    const filtered = demoExplorePortfolios.filter(
+      (item) =>
+        (!q || item.folderName.toLowerCase().startsWith(q)) &&
+        (filters.template === undefined || item.templateId === filters.template),
+    )
     const start = Math.max(Number(cursor) || 0, 0)
     const end = start + limit
-    return { items: demoExplorePortfolios.slice(start, end), nextCursor: end < demoExplorePortfolios.length ? String(end) : null }
+    return { items: filtered.slice(start, end), nextCursor: end < filtered.length ? String(end) : null }
   },
 
   getPortfolioContent: async (cid: string): Promise<PortfolioContent> => {
