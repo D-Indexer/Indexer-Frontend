@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { freighterWallet, toApiError } from '@/services'
 import { stellarService, TransactionError, type FolderWrite, type TxResult, type TxStage } from '@/services/stellar/stellarService'
 import { useWalletStore } from '@/store'
+import { emit } from '../events'
 
 export type FlowStage = 'idle' | 'uploading' | TxStage | 'done' | 'failed' | 'conflict'
 
@@ -46,6 +47,7 @@ export const useContractTx = () => {
   const { freighterWallet, stellarService } = useServices()
   const addActivity = useActivityStore((s) => s.addActivity)
   const updateActivity = useActivityStore((s) => s.updateActivity)
+  const { freighterWallet: _wallet, stellarService: _stellar } = useServices()
 
   const run = useCallback(async (
       owner: string,
@@ -69,7 +71,7 @@ export const useContractTx = () => {
         }
       }
       const write = await prepare(() => setState((current) => ({ ...current, stage: 'uploading' })))
-      activityId = addActivity({
+      const activityId = addActivity({
         address: owner,
         method: write.method,
         status: 'pending',
@@ -95,9 +97,6 @@ export const useContractTx = () => {
       unsubscribe()
       running.current = false
     }
-
-    // Fallback when Web Locks API is not available
-    return execute()
   }, [])
 
   const reset = useCallback(() => setState(initialState), [])
