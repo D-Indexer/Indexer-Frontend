@@ -11,6 +11,31 @@ export interface RpcProvider {
   getLedgerEntries?: (...keys: unknown[]) => Promise<{ entries: unknown[] }>
 }
 
+/** Protocol range this SDK build is known to speak. */
+export const SUPPORTED_PROTOCOL_MIN = 20
+export const SUPPORTED_PROTOCOL_MAX = 23
+
+export interface ProviderVersionInfo {
+  url: string
+  protocol: number | null
+  rpcVersion: string | null
+  networkPassphrase: string | null
+  supported: boolean
+}
+
+export class ProtocolMismatchError extends Error {
+  constructor(readonly info: ProviderVersionInfo) {
+    super(
+      `Soroban RPC protocol ${info.protocol ?? 'unknown'} is outside the supported range ` +
+        `${SUPPORTED_PROTOCOL_MIN}-${SUPPORTED_PROTOCOL_MAX}. Writes are disabled; reads still work.`,
+    )
+    this.name = 'ProtocolMismatchError'
+  }
+}
+
+export const isProtocolSupported = (protocol: number | null) =>
+  protocol === null || (protocol >= SUPPORTED_PROTOCOL_MIN && protocol <= SUPPORTED_PROTOCOL_MAX)
+
 export interface RpcPoolOptions {
   /** A provider is considered unhealthy for this long after a failed call. */
   cooldownMs?: number
@@ -29,9 +54,36 @@ interface ProviderState {
   server: RpcProvider
   failures: number
   cooldownUntil: number
+  /** Set when the provider answered 429/503 with Retry-After; not an outage. */
+  retryAt: number
   latencyMs: number
   ledger: number
   probedAt: number
+  version: ProviderVersionInfo | null
+  versionAt: number
+}
+
+/** A throttled response (429/503 with Retry-After) is deferred, never marked unhealthy. */
+export class ThrottledError extends Error {
+  readonly retryAfterMs: number
+  constructor(message: string, retryAfterMs: number) {
+    super(message)
+    this.name = 'ThrottledError'
+    this.retryAfterMs = retryAfterMs
+  }
+}
+
+const retryAfterMsOf = (error: unknown): number | null => {
+  if (error instanceof ThrottledError) return error.retryAfterMs
+  const e = error as { status?: number; statusCode?: number; response?: { status?: number; headers?: Record<string, string> } } | null
+  const status = e?.status ?? e?.statusCode ?? e?.response?.status
+  if (status !== 429 && status !== 503) return null
+  const header = e?.response?.headers?.['retry-after'] ?? e?.response?.headers?.['Retry-After']
+  if (!header) return null
+  const seconds = Number(header)
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000)
+  const date = Date.parse(header)
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : null
 }
 
 const defaultCreateServer = (url: string): RpcProvider =>
@@ -60,6 +112,7 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
     server: createServer(url),
     failures: 0,
     cooldownUntil: 0,
+    retryAt: 0,
     latencyMs: Number.POSITIVE_INFINITY,
     ledger: 0,
     probedAt: 0,
@@ -92,6 +145,12 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
 
   const isHealthy = (provider: ProviderState) => provider.cooldownUntil <= now()
 
+  const isThrottled = (provider: ProviderState) => provider.retryAt > now()
+
+  const markThrottled = (provider: ProviderState, retryAfterMs: number) => {
+    provider.retryAt = now() + retryAfterMs
+  }
+
   const isLagging = (provider: ProviderState) => {
     const best = bestLedger()
     return best > 0 && provider.ledger > 0 && best - provider.ledger > maxLedgerLag
@@ -112,6 +171,7 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
   const markSuccess = (provider: ProviderState, startedAt: number) => {
     provider.failures = 0
     provider.cooldownUntil = 0
+    provider.retryAt = 0
     provider.latencyMs = now() - startedAt
   }
 
@@ -131,9 +191,11 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
           provider.ledger = sequence
           provider.probedAt = now()
           markSuccess(provider, startedAt)
-        } catch {
+        } catch (error) {
           provider.probedAt = now()
-          markFailure(provider)
+          const retryAfterMs = retryAfterMsOf(error)
+          if (retryAfterMs !== null) markThrottled(provider, retryAfterMs)
+          else markFailure(provider)
         }
       }),
     )
@@ -158,7 +220,12 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
           markSuccess(provider, startedAt)
           throw error
         }
-        markFailure(provider)
+        const retryAfterMs = retryAfterMsOf(error)
+        if (retryAfterMs !== null) {
+          markThrottled(provider, retryAfterMs)
+        } else {
+          markFailure(provider)
+        }
         lastError = error
       }
     }
@@ -179,7 +246,9 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
       markSuccess(provider, startedAt)
       return result
     } catch (error) {
-      markFailure(provider)
+      const retryAfterMs = retryAfterMsOf(error)
+      if (retryAfterMs !== null) markThrottled(provider, retryAfterMs)
+      else markFailure(provider)
       throw error
     }
   }
