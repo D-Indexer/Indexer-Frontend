@@ -18,6 +18,8 @@ export type ExplorerType = 'stellar.expert' | 'stellarchain' | 'none'
 
 export interface AppConfig {
   apiUrl: string
+  /** Enables the in-app developer debug panel. Off in production unless set. */
+  debugPanel: boolean
   demoMode: boolean
   /** Sentry-compatible DSN. Empty disables error reporting (and its bundle cost). */
   errorReportingDsn: string
@@ -25,6 +27,10 @@ export interface AppConfig {
   /** Dev-only Kubo HTTP API base URL; always empty in production builds. */
   ipfsDevKuboApi: string
   ipfsGatewayUrl: string
+  /** OTLP/HTTP traces endpoint. Empty disables tracing entirely. */
+  otelEndpoint: string
+  /** 0..1 fraction of sessions that are traced, evaluated at runtime. */
+  otelSampleRate: number
   rumEndpoint: string
   rumSampleRate: number
   sorobanRpcUrl: string
@@ -63,6 +69,7 @@ export const isContractId = (value: string) => /^C[A-Z2-7]{55}$/.test(value)
 export const defaults = {
   explorer: 'stellar.expert' as ExplorerType,
   ipfsGatewayUrl: 'https://ipfs.io/ipfs',
+  otelSampleRate: 0.1,
   rumSampleRate: 1,
   sorobanRpcUrl: 'https://soroban-testnet.stellar.org',
   stellarNetwork: 'testnet',
@@ -181,6 +188,16 @@ export const envSchema: EnvVarSchema[] = [
     parse: (value) => parseHttpUrl(value || defaults.ipfsGatewayUrl),
   },
   {
+    name: 'VITE_DEBUG_PANEL',
+    key: 'debugPanel',
+    description:
+      'Enables the in-app developer debug panel (stores, RPC pool health, caches, recent events). Off in production unless set.',
+    default: 'false',
+    example: 'false',
+    validation: '`true` enables it',
+    parse: (value) => ({ value: value === 'true' }),
+  },
+  {
     name: 'VITE_DEMO_MODE',
     key: 'demoMode',
     description:
@@ -244,6 +261,26 @@ export const envVarNames = Object.fromEntries(
     }
   }
 
+  // Tracing is opt-in: unset (or invalid) means no spans are collected or exported.
+  const otelEndpoint = read(raw, 'VITE_OTEL_ENDPOINT')
+  if (otelEndpoint && !isHttpUrl(otelEndpoint)) {
+    errors.push({ variable: 'VITE_OTEL_ENDPOINT', message: `"${otelEndpoint}" is not an http(s) URL.` })
+  }
+
+  const rawOtelSampleRate = read(raw, 'VITE_OTEL_SAMPLE_RATE')
+  let otelSampleRate = defaults.otelSampleRate
+  if (rawOtelSampleRate) {
+    const parsedOtelRate = Number(rawOtelSampleRate)
+    if (!Number.isFinite(parsedOtelRate) || parsedOtelRate < 0 || parsedOtelRate > 1) {
+      errors.push({
+        variable: 'VITE_OTEL_SAMPLE_RATE',
+        message: `"${rawOtelSampleRate}" must be a number between 0 and 1.`,
+      })
+    } else {
+      otelSampleRate = parsedOtelRate
+    }
+  }
+
   const errorReportingDsn = read(raw, 'VITE_ERROR_REPORTING_DSN')
   if (errorReportingDsn && !isHttpUrl(errorReportingDsn)) {
     errors.push({
@@ -291,6 +328,8 @@ export const envVarNames = Object.fromEntries(
       folderContractId,
       ipfsDevKuboApi,
       ipfsGatewayUrl,
+      otelEndpoint,
+      otelSampleRate,
       rumEndpoint,
       rumSampleRate,
       sorobanRpcUrl,

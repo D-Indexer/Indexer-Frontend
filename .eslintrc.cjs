@@ -55,5 +55,13 @@ module.exports = {
         '@typescript-eslint/no-non-null-assertion': 'error',
       },
     },
+    {
+      // Inline style attributes break a strict `style-src` CSP (issue #432).
+      files: ['src/**/*.tsx', 'src/**/*.jsx'],
+      excludedFiles: ['src/storybook/**', '**/*.stories.*'],
+      rules: {
+        'react/forbid-dom-props': ['error', { forbid: ['style'] }],
+      },
+    },
   ],
 }

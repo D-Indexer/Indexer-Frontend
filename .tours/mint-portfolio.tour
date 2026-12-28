@@ -1,0 +1,74 @@
+[
+  {
+    "title": "Mint a portfolio: entry point",
+    "file": "src/features/portfolio/components/PortfolioForm.tsx",
+    "pattern": "export const PortfolioForm",
+    "description": "The portfolio form writes content, uploads it, and anchors the CID on-chain."
+  },
+  {
+    "title": "Mint vs update",
+    "file": "src/features/portfolio/components/PortfolioForm.tsx",
+    "pattern": "const isUpdate = portfolio !== null",
+    "description": "The same form calls `mint_portfolio` the first time and `update_portfolio` afterwards."
+  },
+  {
+    "title": "Concurrent update guard",
+    "file": "src/features/portfolio/components/PortfolioForm.tsx",
+    "pattern": "getOnChainPortfolio",
+    "description": "The on-chain CID is read before signing so a concurrent update can be detected."
+  },
+  {
+    "title": "Content validation",
+    "file": "src/services/ipfs/ipfsService.ts",
+    "pattern": "export const parsePortfolioContent",
+    "description": "Portfolio content is parsed and validated before it is uploaded."
+  },
+  {
+    "title": "CID rules",
+    "file": "src/services/ipfs/cid.ts",
+    "pattern": "export const isValidContractCid",
+    "description": "Only CIDs that satisfy the contract's rules are accepted."
+  },
+  {
+    "title": "Compute the CID",
+    "file": "src/services/ipfs/cid.ts",
+    "pattern": "export const computeRawCidV1Sync",
+    "description": "The CID is computed locally so the UI can show it before the transaction is signed."
+  },
+  {
+    "title": "Write union type",
+    "file": "src/services/stellar/stellarService.ts",
+    "pattern": "method: 'mint_portfolio'",
+    "description": "`mint_portfolio` carries the template id and the IPFS CID."
+  },
+  {
+    "title": "Argument encoding",
+    "file": "src/services/stellar/stellarService.ts",
+    "pattern": "export const toArgs",
+    "description": "`toArgs` encodes the template id and CID as Soroban arguments."
+  },
+  {
+    "title": "Simulate, prepare, sign, submit",
+    "file": "src/services/stellar/stellarService.ts",
+    "pattern": "invoke: async",
+    "description": "The shared pipeline simulates, prepares, signs with Freighter, submits and polls."
+  },
+  {
+    "title": "Transaction hook",
+    "file": "src/features/transactions/hooks/useContractTx.ts",
+    "pattern": "export const useContractTx",
+    "description": "`useContractTx` exposes the stage and error state the form renders."
+  },
+  {
+    "title": "Contract error mapping",
+    "file": "src/services/stellar/contractErrors.ts",
+    "pattern": "export const describeContractError",
+    "description": "Contract errors are mapped to readable messages."
+  },
+  {
+    "title": "Portfolio API adapter",
+    "file": "src/services/portfolio/portfolioApi.ts",
+    "pattern": "export const portfolioApi",
+    "description": "The indexer API adapter reads the portfolio back after the mint confirms."
+  }
+]
