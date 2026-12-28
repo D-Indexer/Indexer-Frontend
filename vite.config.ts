@@ -79,6 +79,9 @@ export default defineConfig({
     ],
     css: false,
     restoreMocks: true,
+    // JUnit reports feed the flaky-test detector (issue #406).
+    reporters: process.env.CI ? ['default', 'junit'] : ['default'],
+    outputFile: { junit: './reports/vitest-junit.xml' },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'json-summary', 'lcov'],

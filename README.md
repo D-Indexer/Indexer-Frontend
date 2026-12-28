@@ -14,6 +14,17 @@ portfolio pages.
 <!-- TODO: replace with a GIF of connect → claim → mint → /p/<name>.folder (docs/assets/demo.gif) -->
 > 📸 _Screenshot / GIF placeholder: claim → mint → public page._
 
+## Guided architecture tours
+
+Three [CodeTour](https://marketplace.visualstudio.com/items?itemName=vsls-contrib.codetour) tours
+walk through the main flows, each step anchored to a file and pattern:
+
+- [Claim a folder](.tours/claim-folder.tour) — name validation, availability, `claim_folder`.
+- [Mint a portfolio](.tours/mint-portfolio.tour) — content, CID, `mint_portfolio` / `update_portfolio`.
+- [Public verification](.tours/public-verification.tour) — `verify_portfolio`, trustless IPFS, proof bundle.
+
+Run `npm run check:tours` to validate that every anchor still resolves.
+
 ## Status
 
 | Area | Status | Notes |
