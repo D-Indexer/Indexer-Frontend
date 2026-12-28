@@ -24,7 +24,7 @@ export interface ServiceEvent {
   at: string
 }
 
-export const DIAGNOSTICS_BUFFER_SIZE = 25
+export const DIAGNOSTICS_BUFFER_SIZE = 100
 
 const buffer: ServiceEvent[] = []
 let nextId = 1

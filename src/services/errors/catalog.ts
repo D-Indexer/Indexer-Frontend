@@ -277,6 +277,9 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
   },
 }
 
+/** Union of every error code in the catalog; unknown codes fail to compile. */
+export type TxErrorCode = keyof typeof ERROR_CATALOG
+
 export const getErrorByContractCode = (contractCode: number): ErrorDefinition | null => {
   const pad = String(contractCode).padStart(3, '0')
   return ERROR_CATALOG[`FOLDER-TX-${pad}`] ?? null
@@ -289,5 +292,5 @@ export const getErrorDefinition = (code: string): ErrorDefinition | null => {
 export const getDocsAnchorUrl = (code: string): string => {
   const def = ERROR_CATALOG[code]
   const anchor = def ? def.docsAnchor : code.toLowerCase()
-  return `/docs/errors.md#${anchor}`
+  return `/help?article=${encodeURIComponent(anchor)}`
 }

@@ -6,37 +6,21 @@ export const walletRememberedEntry = createStorageEntry<boolean>('wallet.connect
   validate: (value): value is boolean => typeof value === 'boolean',
 })
 
-export interface WatchlistEntry {
-  /** Folder name as shown in `/p/:folderName`. */
-  folderName: string
-  /** CID last seen by the user (or last acknowledged). */
-  lastSeenCid: string | null
-  /** Unix timestamp (ms) when the entry was added. */
-  addedAt: number
-  /** Unix timestamp (ms) of the last successful check. */
-  checkedAt: number | null
+/** Opt-in idle auto-lock of wallet write capabilities on shared devices. */
+export interface IdleLockSettings {
+  enabled: boolean
+  /** Idle period in minutes before writes lock. */
+  timeoutMinutes: number
 }
 
-const isWatchlistEntry = (value: unknown): value is WatchlistEntry => {
-  if (typeof value !== 'object' || value === null) return false
-  const entry = value as Partial<WatchlistEntry>
-  return (
-    typeof entry.folderName === 'string' &&
-    entry.folderName.length > 0 &&
-    (entry.lastSeenCid === null || typeof entry.lastSeenCid === 'string') &&
-    typeof entry.addedAt === 'number' &&
-    (entry.checkedAt === null || typeof entry.checkedAt === 'number')
-  )
-}
+export const DEFAULT_IDLE_LOCK_SETTINGS: IdleLockSettings = { enabled: false, timeoutMinutes: 15 }
 
-/** Local, account-free watchlist of public portfolios. */
-export const watchlistEntry = createStorageEntry<WatchlistEntry[]>('watchlist', {
+export const idleLockSettingsEntry = createStorageEntry<IdleLockSettings>('wallet.idleLock', {
   version: 1,
-  validate: (value): value is WatchlistEntry[] => Array.isArray(value) && value.every(isWatchlistEntry),
-})
-
-/** Whether the user explicitly opted in to browser notifications for watchlist updates. */
-export const watchlistNotificationsEntry = createStorageEntry<boolean>('watchlist.notifications', {
-  version: 1,
-  validate: (value): value is boolean => typeof value === 'boolean',
+  validate: (value): value is IdleLockSettings =>
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { enabled?: unknown }).enabled === 'boolean' &&
+    typeof (value as { timeoutMinutes?: unknown }).timeoutMinutes === 'number' &&
+    (value as { timeoutMinutes: number }).timeoutMinutes > 0,
 })
