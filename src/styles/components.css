@@ -571,6 +571,40 @@
   gap: var(--space-3);
 }
 
+/* Dynamic min-heights are passed as data attributes so no inline styles are needed (CSP). */
+.loading-state[data-min-height='12rem'],
+.async-error[data-min-height='12rem'] {
+  min-height: 12rem;
+}
+
+.loading-state[data-min-height='20rem'],
+.async-error[data-min-height='20rem'] {
+  min-height: 20rem;
+}
+
+.loading-state[data-min-height='24rem'],
+.async-error[data-min-height='24rem'] {
+  min-height: 24rem;
+}
+
+.diff-review__pre {
+  white-space: pre-wrap;
+}
+
+.diff-review__line {
+  display: block;
+}
+
+.toast-item {
+  transition-duration: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-item {
+    transition-duration: 0ms;
+  }
+}
+
 .loading-state__spinner {
   width: 1rem;
   height: 1rem;

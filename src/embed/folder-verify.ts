@@ -39,6 +39,7 @@ const text = (tag: string, className: string, value: string) => {
 export class FolderVerify extends HTMLElement {
   static observedAttributes = ['name', 'site-url']
   private run = 0
+  private sheet: CSSStyleSheet | null = null
 
   connectedCallback() {
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' })
@@ -83,9 +84,13 @@ export class FolderVerify extends HTMLElement {
       body.append(link)
     }
     box.append(body)
-    const style = document.createElement('style')
-    style.textContent = STYLE
-    root.replaceChildren(style, box)
+    // Constructable stylesheet: adopted stylesheets are not subject to style-src 'unsafe-inline'.
+    if (!this.sheet) {
+      this.sheet = new CSSStyleSheet()
+      this.sheet.replaceSync(STYLE)
+    }
+    root.adoptedStyleSheets = [this.sheet]
+    root.replaceChildren(box)
   }
 
   private async refresh() {
