@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"],
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/tsconfig.storybook.tsbuildinfo"
+  },
+  "include": [
+    ".storybook/**/*.ts",
+    ".storybook/**/*.tsx",
+    "src/**/*.stories.ts",
+    "src/**/*.stories.tsx",
+    "src/storybook/**"
+  ],
+  "references": [{ "path": "./tsconfig.app.json" }]
+}

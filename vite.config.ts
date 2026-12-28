@@ -47,10 +47,41 @@ export default defineConfig({
     port: 5173,
   },
   test: {
-    environment: 'jsdom',
-    setupFiles: ['./src/testing/setup.ts'],
+    // Vitest projects (issue #337): pure logic runs in Node, UI runs in jsdom.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: [
+            'src/services/**/*.{test,spec}.{ts,tsx}',
+            'src/utils/**/*.{test,spec}.{ts,tsx}',
+            'src/config/**/*.{test,spec}.{ts,tsx}',
+          ],
+          setupFiles: ['./src/testing/setup.node.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'dom',
+          environment: 'jsdom',
+          include: ['src/**/*.{test,spec}.{ts,tsx}'],
+          exclude: [
+            'src/services/**',
+            'src/utils/**',
+            'src/config/**',
+          ],
+          setupFiles: ['./src/testing/setup.ts'],
+        },
+      },
+    ],
     css: false,
     restoreMocks: true,
+    // JUnit reports feed the flaky-test detector (issue #406).
+    reporters: process.env.CI ? ['default', 'junit'] : ['default'],
+    outputFile: { junit: './reports/vitest-junit.xml' },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'json-summary', 'lcov'],

@@ -10,6 +10,30 @@
 
 export const STORAGE_NAMESPACE = 'folder.'
 
+/** Friendly message shown when a write fails because the browser storage quota is full. */
+export const QUOTA_EXCEEDED_MESSAGE =
+  'This device is out of storage space. Clear cached data in Settings and try again.'
+
+/** True when an error is a browser storage quota failure. */
+export const isQuotaExceededError = (error: unknown): boolean => {
+  if (typeof error !== 'object' || error === null) return false
+  const candidate = error as { code?: unknown; name?: unknown }
+  return (
+    candidate.name === 'QuotaExceededError' ||
+    candidate.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    candidate.code === 22 ||
+    candidate.code === 1014
+  )
+}
+
+/** Thrown by storage writes when the quota is exceeded, carrying a friendly message. */
+export class StorageQuotaError extends Error {
+  constructor(message = QUOTA_EXCEEDED_MESSAGE) {
+    super(message)
+    this.name = 'StorageQuotaError'
+  }
+}
+
 export interface StorageKeyDefinition<T> {
   /** Schema version written for new values. */
   version: number
@@ -86,8 +110,9 @@ export const createStorageEntry = <T>(name: string, definition: StorageKeyDefini
     if (!store) return
     try {
       store.setItem(key, JSON.stringify({ v: definition.version, data: value } satisfies StorageEnvelope))
-    } catch {
-      // Quota or private mode: the app keeps working without persistence.
+    } catch (error) {
+      if (isQuotaExceededError(error)) throw new StorageQuotaError()
+      // Private mode or unavailable storage: the app keeps working without persistence.
     }
   }
 
@@ -102,6 +127,51 @@ export const createStorageEntry = <T>(name: string, definition: StorageKeyDefini
   }
 
   return { clear, key, read, write }
+}
+
+/**
+ * Wallet-scoped storage: every key is namespaced by account address so one account's
+ * persisted data (activity, drafts, pending transactions, caches) can never be read by
+ * another account, and can be purged in one call on disconnect.
+ */
+export interface ScopedStorage {
+  /** Full namespaced key for a scoped name, e.g. `folder.wallet.<address>.activity`. */
+  key: (name: string) => string
+  /** Removes every key belonging to this address. Returns the number of keys removed. */
+  purge: () => number
+  /** Creates a typed, versioned entry scoped to this address. */
+  entry: <T>(name: string, definition: StorageKeyDefinition<T>) => StorageEntry<T>
+}
+
+const scopedPrefix = (address: string) => `${STORAGE_NAMESPACE}wallet.${address}.`
+
+export const scopedStorage = (address: string): ScopedStorage => {
+  const prefix = scopedPrefix(address)
+  return {
+    key: (name) => `${prefix}${name}`,
+    entry: (name, definition) => createStorageEntry(`wallet.${address}.${name}`, definition),
+    purge: () => {
+      const store = getStore()
+      if (!store) return 0
+      const keys: string[] = []
+      try {
+        for (let index = 0; index < store.length; index += 1) {
+          const key = store.key(index)
+          if (key && key.startsWith(prefix)) keys.push(key)
+        }
+      } catch {
+        return 0
+      }
+      keys.forEach((key) => {
+        try {
+          store.removeItem(key)
+        } catch {
+          // Keep purging the remaining keys.
+        }
+      })
+      return keys.length
+    },
+  }
 }
 
 /** Removes every namespaced key. Returns the number of keys removed. */
@@ -157,6 +227,33 @@ export const clearIndexedDbCaches = async (): Promise<number> => {
     ),
   )
   return results.filter(Boolean).length
+}
+
+/** Reads the raw namespaced keys currently present in localStorage. */
+export const listNamespacedKeys = (): string[] => {
+  const store = getStore()
+  if (!store) return []
+  const keys: string[] = []
+  try {
+    for (let index = 0; index < store.length; index += 1) {
+      const key = store.key(index)
+      if (key && key.startsWith(STORAGE_NAMESPACE)) keys.push(key)
+    }
+  } catch {
+    return []
+  }
+  return keys
+}
+
+/** Asks the browser to keep this origin's storage persistent. Resolves false when unsupported. */
+export const requestPersistentStorage = async (): Promise<boolean> => {
+  if (typeof navigator === 'undefined' || !navigator.storage?.persist) return false
+  try {
+    if (await navigator.storage.persisted()) return true
+    return await navigator.storage.persist()
+  } catch {
+    return false
+  }
 }
 
 /** Privacy-safe reset: clears namespaced localStorage keys and IndexedDB caches. */

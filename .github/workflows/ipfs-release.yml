@@ -108,6 +108,41 @@ jobs:
           notes=$(printf '%s\n%s\n\n### IPFS\n\n- CID: `%s`\n- https://ipfs.io/ipfs/%s/\n- https://dweb.link/ipfs/%s/\n' \
             "$body" "$marker" "$CID" "$CID" "$CID")
           gh release edit "$TAG" --notes "$notes"
+      - name: Record CID in releases/ipfs.json history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CID: ${{ steps.add.outputs.cid }}
+          RETAIN: ${{ vars.IPFS_RETAIN_CIDS || '5' }}
+        run: |
+          set -euo pipefail
+          branch=ipfs-releases
+          file=releases/ipfs.json
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null 2>&1; then
+            git fetch --depth=1 origin "$branch"
+            git checkout -B "$branch" FETCH_HEAD
+          else
+            git checkout --orphan "$branch"
+            git rm -rf --quiet .
+          fi
+          mkdir -p releases
+          [ -f "$file" ] || printf '{"releases":[]}\n' > "$file"
+          node -e '
+            const fs = require("fs")
+            const file = process.argv[1]
+            const tag = process.argv[2]
+            const cid = process.argv[3]
+            const retain = Math.max(1, parseInt(process.argv[4], 10) || 5)
+            const doc = JSON.parse(fs.readFileSync(file, "utf8"))
+            const releases = (doc.releases || []).filter((r) => r.tag !== tag)
+            releases.unshift({ tag, cid, recordedAt: new Date().toISOString() })
+            doc.releases = releases.slice(0, retain)
+            fs.writeFileSync(file, JSON.stringify(doc, null, 2) + "\n")
+          ' "$file" "$TAG" "$CID" "$RETAIN"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$file"
+          git commit --quiet -m "chore(ipfs): record $TAG -> $CID"
+          git push --quiet origin "$branch"
       - name: Update DNSLink
         if: vars.IPFS_DNSLINK_DOMAIN != ''
         env:
@@ -137,3 +172,40 @@ jobs:
               --data "$payload" "$api/zones/$CLOUDFLARE_ZONE_ID/dns_records" > /dev/null
           fi
           echo "DNSLink $name -> $content"
+      - name: Enforce CID retention policy
+        env:
+          RETAIN: ${{ vars.IPFS_RETAIN_CIDS || '5' }}
+          IPFS_API_URL: ${{ vars.IPFS_API_URL }}
+          IPFS_API_TOKEN: ${{ secrets.IPFS_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch=ipfs-releases
+          file=releases/ipfs.json
+          git fetch --depth=1 origin "$branch"
+          git show "FETCH_HEAD:$file" > /tmp/ipfs-releases.json
+          keep=$(node -e '
+            const doc = JSON.parse(require("fs").readFileSync("/tmp/ipfs-releases.json", "utf8"))
+            console.log((doc.releases || []).map((r) => r.cid).join(" "))
+          ')
+          if [ -z "${IPFS_API_URL:-}" ]; then
+            echo "::warning::IPFS_API_URL is not set; skipping unpin of expired CIDs."
+            exit 0
+          fi
+          auth=()
+          if [ -n "${IPFS_API_TOKEN:-}" ]; then auth=(-H "Authorization: Bearer ${IPFS_API_TOKEN}"); fi
+          curl --fail --silent --show-error "${auth[@]}" \
+            -X POST "${IPFS_API_URL%/}/api/v0/pin/ls?type=recursive" > /tmp/ipfs-pins.json
+          pinned=$(node -e '
+            const doc = JSON.parse(require("fs").readFileSync("/tmp/ipfs-pins.json", "utf8"))
+            console.log(Object.keys(doc.Keys || {}).join(" "))
+          ')
+          for cid in $pinned; do
+            case " $keep " in
+              *" $cid "*) ;;
+              *)
+                echo "Unpinning expired CID $cid"
+                curl --fail --silent --show-error "${auth[@]}" \
+                  -X POST "${IPFS_API_URL%/}/api/v0/pin/rm?arg=$cid" > /dev/null
+                ;;
+            esac
+          done
