@@ -50,6 +50,21 @@ module.exports = {
   },
   overrides: [
     {
+      files: ['src/**/*.ts', 'src/**/*.tsx'],
+      parserOptions: {
+        project: ['./tsconfig.json'],
+        tsconfigRootDir: __dirname,
+      },
+      extends: ['plugin:@typescript-eslint/recommended-type-checked'],
+      rules: {
+        '@typescript-eslint/no-floating-promises': 'error',
+        '@typescript-eslint/no-misused-promises': 'error',
+        '@typescript-eslint/switch-exhaustiveness-check': 'error',
+        '@typescript-eslint/await-thenable': 'error',
+        '@typescript-eslint/no-unnecessary-condition': 'error',
+      },
+    },
+    {
       files: ['src/services/**/*.ts', 'src/services/**/*.tsx'],
       rules: {
         '@typescript-eslint/no-non-null-assertion': 'error',

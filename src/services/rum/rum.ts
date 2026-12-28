@@ -11,6 +11,32 @@
 
 export type WebVitalName = 'CLS' | 'INP' | 'LCP'
 
+/**
+ * Service-level indicator events. These are the SLIs defined in `docs/slo.md`:
+ * - `verification_outcome`: one per public-page verification attempt (`outcome` = verified | not_verified | unavailable)
+ * - `time_to_verdict`: milliseconds from public-page navigation to a final verdict
+ * - `write_outcome`: one per contract write attempt (`outcome` = success | failure | rejected)
+ * - `confirmation_time`: milliseconds from transaction submit to confirmation
+ */
+export type SliEventName =
+  | 'verification_outcome'
+  | 'time_to_verdict'
+  | 'write_outcome'
+  | 'confirmation_time'
+
+export type SliOutcome = 'verified' | 'not_verified' | 'unavailable' | 'success' | 'failure' | 'rejected'
+
+export interface SliPayload {
+  /** Route template only, never the concrete path. */
+  route: string
+  event: SliEventName
+  /** Milliseconds for `time_to_verdict` / `confirmation_time`; 1/0 for outcome events. */
+  value: number
+  outcome?: SliOutcome
+  /** Page origin, so a single endpoint can serve several deployments. */
+  origin: string
+}
+
 export interface WebVitalMetric {
   /** Attribution: the element that caused the shift/entry, if any. */
   attribution?: string
@@ -40,7 +66,7 @@ export interface RumOptions {
   /** Injectable for tests. */
   random?: () => number
   /** Injectable for tests. */
-  send?: (endpoint: string, payload: RumPayload) => boolean
+  send?: (endpoint: string, payload: RumPayload | SliPayload) => boolean
 }
 
 const MAX_ATTRIBUTION_LENGTH = 64
@@ -70,7 +96,7 @@ export const buildRumPayload = (
   return payload
 }
 
-const defaultSend = (endpoint: string, payload: RumPayload): boolean => {
+const defaultSend = (endpoint: string, payload: RumPayload | SliPayload): boolean => {
   if (typeof navigator === 'undefined' || typeof navigator.sendBeacon !== 'function') return false
   try {
     const body = JSON.stringify(payload)
@@ -84,6 +110,8 @@ export interface RumReporter {
   /** Whether this page load is sampled in and has a usable endpoint. */
   readonly enabled: boolean
   report: (metric: WebVitalName, data: WebVitalMetric) => void
+  /** Reports an SLI event. No-op when RUM is disabled. */
+  reportSli: (event: SliEventName, value: number, outcome?: SliOutcome) => void
 }
 
 export const createRumReporter = (options: RumOptions): RumReporter => {
@@ -97,7 +125,32 @@ export const createRumReporter = (options: RumOptions): RumReporter => {
       if (!enabled) return
       send(endpoint, buildRumPayload(route, metric, data, origin))
     },
+    reportSli: (event, value, outcome) => {
+      if (!enabled) return
+      const payload: SliPayload = {
+        route,
+        event,
+        value: Math.round(value * 1000) / 1000,
+        origin,
+      }
+      if (outcome) payload.outcome = outcome
+      send(endpoint, payload)
+    },
   }
+}
+
+let activeReporter: RumReporter | null = null
+
+/** Registers the reporter created by `initRum` so feature code can emit SLI events. */
+export const setRumReporter = (reporter: RumReporter | null) => {
+  activeReporter = reporter
+}
+
+export const getRumReporter = (): RumReporter | null => activeReporter
+
+/** Emits an SLI event through the active reporter; a no-op when RUM is disabled. */
+export const reportSli = (event: SliEventName, value: number, outcome?: SliOutcome) => {
+  activeReporter?.reportSli(event, value, outcome)
 }
 
 let routeTemplate = '/'
@@ -117,7 +170,7 @@ export interface RumInitOptions {
   /** Injectable for tests. */
   random?: () => number
   /** Injectable for tests. */
-  send?: (endpoint: string, payload: RumPayload) => boolean
+  send?: (endpoint: string, payload: RumPayload | SliPayload) => boolean
 }
 
 /**
@@ -127,6 +180,7 @@ export interface RumInitOptions {
 export const initRum = (options: RumInitOptions): RumReporter | null => {
   const reporter = createRumReporter(options)
   if (!reporter.enabled) return null
+  setRumReporter(reporter)
 
   void import('web-vitals').then(({ onCLS, onINP, onLCP }) => {
     const report =
