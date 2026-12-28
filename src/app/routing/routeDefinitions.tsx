@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { LoaderFunctionArgs, RouteObject } from 'react-router-dom'
 import { appRoutes } from '@/config/routes'
 import {
+  AccessibilityPage,
   DashboardPage,
   ExplorePage,
   HomePage,
@@ -38,6 +39,7 @@ export const routeDefinitions: RouteDefinition[] = [
   { path: appRoutes.dashboard, element: <DashboardPage /> },
   { path: appRoutes.templates, element: <TemplatesPage /> },
   { path: appRoutes.explore, element: <ExplorePage /> },
+  { path: appRoutes.accessibility, element: <AccessibilityPage /> },
   { path: appRoutes.publicPortfolio, element: <PublicPortfolioPage /> },
   { path: appRoutes.publicByAddress, element: <PublicByAddressPage /> },
 ]

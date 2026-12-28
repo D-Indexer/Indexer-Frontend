@@ -153,7 +153,9 @@ export const PortfolioView = ({ content, templateId }: PortfolioViewProps) => {
   return (
     <TemplateErrorBoundary fallbackContent={content}>
       <Suspense fallback={<LoadingState label="Loading template layout…" />}>
-        <Renderer content={content} />
+        <div lang={content.lang} dir={content.dir ?? 'ltr'}>
+          <Renderer content={content} />
+        </div>
       </Suspense>
     </TemplateErrorBoundary>
   )

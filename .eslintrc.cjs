@@ -50,26 +50,32 @@ module.exports = {
   },
   overrides: [
     {
-      files: ['**/*.ts'],
-      excludedFiles: ['**/*.d.ts'],
+      files: ['src/**/*.ts', 'src/**/*.tsx'],
+      parserOptions: {
+        project: ['./tsconfig.json'],
+        tsconfigRootDir: __dirname,
+      },
+      extends: ['plugin:@typescript-eslint/recommended-type-checked'],
       rules: {
-        'no-restricted-syntax': [
-          'error',
-          {
-            selector: 'JSXElement',
-            message: 'JSX is not allowed in .ts files — rename the file to .tsx.',
-          },
-          {
-            selector: 'JSXFragment',
-            message: 'JSX is not allowed in .ts files — rename the file to .tsx.',
-          },
-        ],
+        '@typescript-eslint/no-floating-promises': 'error',
+        '@typescript-eslint/no-misused-promises': 'error',
+        '@typescript-eslint/switch-exhaustiveness-check': 'error',
+        '@typescript-eslint/await-thenable': 'error',
+        '@typescript-eslint/no-unnecessary-condition': 'error',
       },
     },
     {
       files: ['src/services/**/*.ts', 'src/services/**/*.tsx'],
       rules: {
         '@typescript-eslint/no-non-null-assertion': 'error',
+      },
+    },
+    {
+      // Inline style attributes break a strict `style-src` CSP (issue #432).
+      files: ['src/**/*.tsx', 'src/**/*.jsx'],
+      excludedFiles: ['src/storybook/**', '**/*.stories.*'],
+      rules: {
+        'react/forbid-dom-props': ['error', { forbid: ['style'] }],
       },
     },
   ],

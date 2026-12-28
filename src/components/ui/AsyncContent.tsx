@@ -39,7 +39,7 @@ export const AsyncContent = <T,>({
 
   if (error) {
     return (
-      <div className="async-error" style={{ minHeight }}>
+      <div className="async-error" data-min-height={minHeight}>
         <ErrorMessage message={error.message} detail={error.requestId ? `Request ID: ${error.requestId}` : undefined} />
         <Button type="button" variant="secondary" onClick={onRetry}>
           Retry

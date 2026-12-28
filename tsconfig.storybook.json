@@ -1,9 +1,15 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "noEmit": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"],
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo/tsconfig.storybook.tsbuildinfo"
   },
-  "include": ["src/storybook", "src/**/*.stories.ts", "src/**/*.stories.tsx", ".storybook"],
-  "exclude": []
+  "include": [
+    ".storybook/**/*.ts",
+    ".storybook/**/*.tsx",
+    "src/**/*.stories.ts",
+    "src/**/*.stories.tsx",
+    "src/storybook/**"
+  ],
+  "references": [{ "path": "./tsconfig.app.json" }]
 }

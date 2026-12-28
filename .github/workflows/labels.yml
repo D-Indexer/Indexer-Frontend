@@ -1,0 +1,42 @@
+name: Labels
+
+# Syncs .github/labels.yml to the repository labels.
+# Dry-run on pull requests, apply on main, and runnable from a fork via workflow_dispatch.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/labels.yml
+      - .github/workflows/labels.yml
+  pull_request:
+    paths:
+      - .github/labels.yml
+      - .github/workflows/labels.yml
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply labels instead of dry-run
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Sync labels
+        uses: EndBug/label-sync@52074158190acb45f3077f9099a5368c97a6364e # v4.0.0
+        with:
+          config-file: .github/labels.yml
+          dry-run: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.apply) }}
+          delete-other-labels: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
