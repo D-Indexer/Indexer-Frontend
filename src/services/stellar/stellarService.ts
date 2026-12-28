@@ -48,6 +48,10 @@ export class TransactionError extends Error {
   }
 }
 
+/** Ledger devices can take minutes to confirm; validity is extended so the tx never expires while waiting. */
+export const HARDWARE_SIGNING_TIMEOUT_MS = 5 * 60 * 1000
+export const HARDWARE_TX_VALIDITY_SECONDS = 600
+
 const assertNotAborted = (signal?: AbortSignal) => {
   if (signal?.aborted) throw new TransactionError('Your wallet changed during this action. Nothing was signed.', { code: 'wallet_changed' } as any)
 }
@@ -155,7 +159,9 @@ const invalidateOwner = (owner: string) => {
 export const stellarService = {
   getNetworkPassphrase,
   getContractId: () => env.folderContractId,
-  isValidAccountAddress: (address: string) => StrKey.isValidEd25519PublicKey(address),
+  /** Accepts Stellar account (`G…`) and Soroban contract-account (`C…`) strkeys. */
+  isValidAccountAddress: (address: string) =>
+    StrKey.isValidEd25519PublicKey(address) || StrKey.isValidContract(address),
 
   /**
    * Builds, simulates and prepares a Folder contract call, has `sign` sign it (Freighter in the
