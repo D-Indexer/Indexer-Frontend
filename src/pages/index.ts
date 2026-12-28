@@ -1,3 +1,4 @@
+export { AccessibilityPage } from './Accessibility'
 export { DashboardPage } from './Dashboard'
 export { ExplorePage } from './Explore'
 export { HomePage } from './Home'

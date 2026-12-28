@@ -27,7 +27,13 @@ const routeByKey = Object.fromEntries(routeManifest.map((route) => [route.key, r
 >
 
 export const appRoutes = {
-  ...routeByKey,
+  home: '/',
+  dashboard: '/dashboard',
+  templates: '/templates',
+  publicByAddress: '/a/:address',
+  explore: '/explore',
+  help: '/help',
+  publicPortfolio: '/p/:folderName',
   publicPortfolioFor: (folderName: string) => `/p/${encodeURIComponent(folderName)}`,
 } as const
 

@@ -12,7 +12,16 @@ import {
 } from '@stellar/stellar-sdk'
 import { env } from '@/config/env'
 import { describeContractError, extractContractErrorCode, getContractErrorCodeString } from './contractErrors'
+import { decodeFeeReceipt, type FeeReceipt } from './feeReceipt'
 import { getNetworkPassphrase } from './network'
+import {
+  MAX_LEDGER_ENTRIES,
+  cidFromContractData,
+  comparePortfolioCids,
+  ownerFromLedgerKey,
+  portfolioLedgerKey,
+  type PortfolioVerification,
+} from './portfolioLedgerKeys'
 import { WalletError } from './freighterWallet'
 
 /** Stages reported while a write is in flight, so the UI can say what is happening. */
@@ -30,32 +39,33 @@ export interface TxResult {
   hash: string
   ledger: number
   events?: FolderEvent[]
+  /** Estimated-vs-actual fee receipt decoded from the confirmed transaction. */
+  fee?: FeeReceipt
 }
 export interface PreparedTransactionDetails { xdr: string; hash: string; method: FolderWrite['method'] }
 
 export class TransactionError extends Error {
-  readonly code?: string
+  readonly code?: TxErrorCode
   readonly docsAnchor?: string
 
   constructor(
     message: string,
-    readonly options: {
-      code?: 'unexpected_auth' | 'wallet_changed'
-      contractErrorCode?: number
-      hash?: string
-      pending?: boolean
-      docsAnchor?: string
-    } = {},
+    readonly options: { code?: TxErrorCode; contractErrorCode?: number; hash?: string; pending?: boolean } = {},
   ) {
     super(message)
     this.name = 'TransactionError'
-    this.code = options.code ?? (options.contractErrorCode ? getContractErrorCodeString(options.contractErrorCode) : undefined)
-    this.docsAnchor = options.docsAnchor ?? (this.code ? this.code.toLowerCase() : undefined)
+    const resolved = options.code ?? (options.contractErrorCode ? getContractErrorCodeString(options.contractErrorCode) : undefined)
+    this.code = resolved as TxErrorCode | undefined
+    this.docsAnchor = this.code ? ERROR_CATALOG[this.code]?.docsAnchor : undefined
   }
 }
 
+/** Ledger devices can take minutes to confirm; validity is extended so the tx never expires while waiting. */
+export const HARDWARE_SIGNING_TIMEOUT_MS = 5 * 60 * 1000
+export const HARDWARE_TX_VALIDITY_SECONDS = 600
+
 const assertNotAborted = (signal?: AbortSignal) => {
-  if (signal?.aborted) throw new TransactionError('Your wallet changed during this action. Nothing was signed.', { code: 'wallet_changed' })
+  if (signal?.aborted) throw new TransactionError('Your wallet changed during this action. Nothing was signed.', { code: 'FOLDER-WALLET-002' })
 }
 
 /** Source for read-only simulations; it never signs or submits anything. */
@@ -105,7 +115,7 @@ const loadAccount = async (address: string) => {
   } catch (error) {
     if (error instanceof Error && /not found/i.test(error.message)) {
       throw new TransactionError(
-        'This account does not exist on testnet yet. Fund it with Friendbot and try again.', { code: 'account_not_found' },
+        'This account does not exist on testnet yet. Fund it with Friendbot and try again.', { code: 'FOLDER-TX-100' },
       )
     }
     throw new TransactionError(`Could not load your account from Soroban RPC: ${error instanceof Error ? error.message : String(error)}`)
@@ -161,7 +171,9 @@ const invalidateOwner = (owner: string) => {
 export const stellarService = {
   getNetworkPassphrase,
   getContractId: () => env.folderContractId,
-  isValidAccountAddress: (address: string) => StrKey.isValidEd25519PublicKey(address),
+  /** Accepts Stellar account (`G…`) and Soroban contract-account (`C…`) strkeys. */
+  isValidAccountAddress: (address: string) =>
+    StrKey.isValidEd25519PublicKey(address) || StrKey.isValidContract(address),
 
   /**
    * Builds, simulates and prepares a Folder contract call, has `sign` sign it (Freighter in the
@@ -178,7 +190,7 @@ export const stellarService = {
     const prepared = rpc.assembleTransaction(tx, simulation).build()
     const operation = prepared.operations[0]
     if (prepared.operations.length !== 1 || operation?.type !== 'invokeHostFunction') {
-      throw new TransactionError('The RPC returned an unexpected transaction operation. Nothing was signed.', { code: 'unexpected_auth' })
+      throw new TransactionError('The RPC returned an unexpected transaction operation. Nothing was signed.', { code: 'FOLDER-TX-100' })
     }
 
     assertNotAborted(signal)
@@ -206,7 +218,8 @@ export const stellarService = {
     const final = await getPool().poll(sent.hash, { attempts: 30, sleepStrategy: rpc.BasicSleepStrategy })
     if (final.status === rpc.Api.GetTransactionStatus.SUCCESS) {
       invalidateOwner(owner)
-      return { hash: sent.hash, ledger: final.ledger }
+      const fee = decodeFeeReceipt(final as unknown as Parameters<typeof decodeFeeReceipt>[0]) ?? undefined
+      return { hash: sent.hash, ledger: final.ledger, fee }
     }
     if (final.status === rpc.Api.GetTransactionStatus.FAILED) {
       const code = findContractErrorCode(final.diagnosticEventsXdr ?? [])
@@ -264,8 +277,44 @@ export const stellarService = {
     }
   },
 
+  /**
+   * Batch-verifies a page of explore cards with a single `getLedgerEntries` call.
+   * Keys are derived by the same helper the direct-state reads use, and the call runs at
+   * low RPC priority (after render) so it never competes with user-initiated reads.
+   */
+  verifyPortfolioBatch: async (
+    items: { owner: string; ipfsCid?: string }[],
+  ): Promise<PortfolioVerification[]> => {
+    if (items.length === 0) return []
+    const page = items.slice(0, MAX_LEDGER_ENTRIES)
+    const keys = page.map((item) => portfolioLedgerKey(env.folderContractId, item.owner))
+    const response = await getPool().read((server) => {
+      if (!server.getLedgerEntries) throw new Error('RPC provider does not support getLedgerEntries')
+      return server.getLedgerEntries(...keys)
+    })
+    const entries = (response as { entries?: { key: xdr.LedgerKey; val: xdr.LedgerEntryData }[] }).entries ?? []
+    const byOwner = new Map<string, string | null>()
+    for (const entry of entries) {
+      const owner = ownerFromLedgerKey(entry.key)
+      if (owner) byOwner.set(owner, cidFromContractData(entry.val))
+    }
+    return comparePortfolioCids(page, byOwner)
+  },
+
   /** Cache hit/miss counters for diagnostics. */
   readCacheMetrics: () => readCache.metrics(),
+
+  /** Debug panel: cached read entries with their ledger and age. */
+  readCacheEntries: () => readCache.entries(),
+
+  /** Debug panel: drops every cached read. */
+  clearReadCache: () => readCache.clear(),
+
+  /** Debug panel: RPC provider health, latency and cooldown. */
+  rpcProviderHealth: () => getPool().health(),
+
+  /** Debug panel: forces the next RPC call onto the provider at `index`. */
+  forceRpcProvider: (index: number) => getPool().forceProvider(index),
 
   /** Drops cached reads of `owner` (e.g. after a write made outside this service). */
   invalidateReads: (owner: string) => invalidateOwner(owner),
