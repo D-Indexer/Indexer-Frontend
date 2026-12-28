@@ -19,6 +19,13 @@ Thanks for helping! This guide is short on purpose; the [README](README.md) cove
 
 5. UI changes: include a screenshot, and check keyboard use plus the loading, empty and error states.
 
+## Architecture tours
+
+The `.tours/` directory holds CodeTour files for the claim, mint and public-verification flows
+(`claim-folder.tour`, `mint-portfolio.tour`, `public-verification.tour`). Open them with the
+CodeTour extension, or read them as JSON. If you move or rename code a tour points at, update the
+step's `file`/`pattern` and run `npm run check:tours` — CI fails when an anchor no longer resolves.
+
 ## Git hooks
 
 `npm ci` installs [simple-git-hooks](https://github.com/toplenboren/simple-git-hooks) via the

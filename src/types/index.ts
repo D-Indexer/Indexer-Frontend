@@ -66,11 +66,8 @@ export interface PortfolioLink {
   label: string
 }
 
-/** Portfolio document uploaded to IPFS; its CID is what `mint_portfolio` / `update_portfolio` anchor. */
-export interface PortfolioContent {
-  schema_version: 1
-  folder: string
-  template_id: number
+/** The translatable part of a portfolio document, in one language. */
+export interface PortfolioVariant {
   name: string
   headline: string
   bio: string
@@ -80,9 +77,41 @@ export interface PortfolioContent {
   link_meta?: PortfolioLink[]
   /** Free-text content for template-specific fields (e.g. `projects`, `case_studies`). */
   sections: Record<string, string>
+}
+
+/** Portfolio document uploaded to IPFS; its CID is what `mint_portfolio` / `update_portfolio` anchor. */
+export interface PortfolioContent extends PortfolioVariant {
+  schema_version: 1
+  folder: string
+  template_id: number
+  /** BCP 47 tag of the top-level (default) variant. Absent on legacy single-language documents. */
+  default_locale?: string
+  /** Additional language variants keyed by BCP 47 tag; never contains `default_locale`. */
+  locales?: Record<string, PortfolioVariant>
   /** `markdown`: bio and sections use the restricted Markdown subset. Absent on older documents (plain text). */
   content_format?: 'markdown'
+  /** BCP 47 language tag of the document (e.g. `ar`, `he`, `en`). Absent on older documents. */
+  lang?: string
+  /** Base text direction of the document. Absent on older documents (treated as `ltr`). */
+  dir?: 'ltr' | 'rtl'
   updated_at: string
+}
+
+export type AvailabilityStatus = 'open_to_work' | 'freelance' | 'not_available'
+
+/** Availability window; `until` is an ISO date (YYYY-MM-DD) at most 6 months ahead of the ledger time. */
+export interface PortfolioAvailability {
+  status: AvailabilityStatus
+  until: string
+  note?: string
+}
+
+/** A credential pinned to IPFS; the public page verifies it in a web worker. */
+export interface PortfolioCredentialRef {
+  /** CID of the pinned credential document (JWT-VC or JSON-LD). */
+  cid: string
+  /** Optional issuer-supplied label, sanitised before display. */
+  label?: string
 }
 
 export interface ApiError {

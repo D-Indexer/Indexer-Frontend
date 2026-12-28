@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/gen-help-index.mjs && vite build",
     "build:embed": "vite build --config vite.embed.config.ts && node scripts/embed-size.mjs",
     "preview": "vite preview",
     "lint": "eslint src --ext .ts,.tsx",
@@ -13,8 +13,8 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:mutation": "stryker run",
-    "bench": "vitest bench --run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:tours": "node scripts/check-tours.mjs"
   },
   "dependencies": {
     "@ipld/car": "^5.4.0",

@@ -289,5 +289,5 @@ export const getErrorDefinition = (code: string): ErrorDefinition | null => {
 export const getDocsAnchorUrl = (code: string): string => {
   const def = ERROR_CATALOG[code]
   const anchor = def ? def.docsAnchor : code.toLowerCase()
-  return `/docs/errors.md#${anchor}`
+  return `/help?article=${encodeURIComponent(anchor)}`
 }
