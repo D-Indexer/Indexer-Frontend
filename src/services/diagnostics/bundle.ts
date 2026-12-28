@@ -1,5 +1,5 @@
 import { env } from '@/config/env'
-import { httpCache } from '@/services/http/client'
+import { currentTraceId } from '@/services/observability/tracing'
 import { isTestnetPassphrase } from '@/services/stellar/network'
 import { useWalletStore } from '@/store'
 import { getServiceEvents } from './eventLog'

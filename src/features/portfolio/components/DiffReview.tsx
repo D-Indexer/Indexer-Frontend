@@ -23,14 +23,14 @@ const Change = ({ change }: { change: FieldChange }) => {
       return (
         <>
           {change.whitespaceOnly ? <p className="muted">Whitespace-only change.</p> : null}
-          <pre className="mono" style={{ whiteSpace: 'pre-wrap' }}>
+          <pre className="mono diff-review__pre">
             {change.lines.map((line, index) =>
               line.type === 'added' ? (
-                <ins key={index} style={{ display: 'block' }}>+ {line.text}</ins>
+                <ins key={index} className="diff-review__line">+ {line.text}</ins>
               ) : line.type === 'removed' ? (
-                <del key={index} style={{ display: 'block' }}>- {line.text}</del>
+                <del key={index} className="diff-review__line">- {line.text}</del>
               ) : (
-                <span key={index} style={{ display: 'block' }}>  {line.text}</span>
+                <span key={index} className="diff-review__line">  {line.text}</span>
               ),
             )}
           </pre>
