@@ -97,6 +97,23 @@ export interface PortfolioContent extends PortfolioVariant {
   updated_at: string
 }
 
+export type AvailabilityStatus = 'open_to_work' | 'freelance' | 'not_available'
+
+/** Availability window; `until` is an ISO date (YYYY-MM-DD) at most 6 months ahead of the ledger time. */
+export interface PortfolioAvailability {
+  status: AvailabilityStatus
+  until: string
+  note?: string
+}
+
+/** A credential pinned to IPFS; the public page verifies it in a web worker. */
+export interface PortfolioCredentialRef {
+  /** CID of the pinned credential document (JWT-VC or JSON-LD). */
+  cid: string
+  /** Optional issuer-supplied label, sanitised before display. */
+  label?: string
+}
+
 export interface ApiError {
   code?: string
   docsAnchor?: string
