@@ -1,0 +1,146 @@
+name: Canary (next majors)
+
+# Weekly canary against pre-release / next majors of the Stellar SDK, Freighter API
+# and React Router. Runs on its own schedule and never gates main CI: it is not a
+# required status check and does not run on pull_request/push.
+on:
+  schedule:
+    # Every Monday at 04:00 UTC.
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: canary
+  cancel-in-progress: true
+
+env:
+  # Public build-time config; the same values are used locally via .env.example.
+  VITE_API_URL: http://localhost:3000
+  VITE_FOLDER_CONTRACT_ID: CDDQK74SMH4RB4HYLHM6BYZPTAMDMRISHW5Q274KADVZVFD57K43O6KV
+  # Single pinned issue that receives the canary report.
+  CANARY_ISSUE_NUMBER: '410'
+
+jobs:
+  canary:
+    name: canary (next majors)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install lockfile dependencies
+        run: npm ci
+
+      - name: Overlay next majors over the lockfile
+        id: overlay
+        run: |
+          set -euo pipefail
+          # Install the newest pre-release/next major of each canary package without
+          # touching package.json or package-lock.json (--no-save).
+          npm install --no-save --no-audit --no-fund \
+            @stellar/stellar-sdk@next \
+            @stellar/freighter-api@next \
+            react-router-dom@next
+          {
+            echo '### Canary package versions'
+            echo ''
+            echo '| Package | Installed |'
+            echo '| --- | --- |'
+            for pkg in @stellar/stellar-sdk @stellar/freighter-api react-router-dom; do
+              version=$(node -p "require('./node_modules/${pkg}/package.json').version" 2>/dev/null || echo 'unknown')
+              echo "| \`${pkg}\` | \`${version}\` |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Typecheck
+        id: typecheck
+        continue-on-error: true
+        run: npm run typecheck
+
+      - name: Unit and integration tests
+        id: test
+        continue-on-error: true
+        run: npm test -- --reporter=json --outputFile=canary-report.json
+
+      - name: Upload canary logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: canary-report
+          path: canary-report.json
+          if-no-files-found: ignore
+
+      - name: Post canary report to pinned issue
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          TYPECHECK_OUTCOME: ${{ steps.typecheck.outcome }}
+          TEST_OUTCOME: ${{ steps.test.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          script: |
+            const fs = require('fs')
+            const marker = '<!-- canary-report -->'
+            const issue_number = Number(process.env.CANARY_ISSUE_NUMBER)
+            const runUrl = process.env.RUN_URL
+            const typecheck = process.env.TYPECHECK_OUTCOME
+            const test = process.env.TEST_OUTCOME
+
+            const failing = []
+            if (fs.existsSync('canary-report.json')) {
+              try {
+                const report = JSON.parse(fs.readFileSync('canary-report.json', 'utf8'))
+                for (const file of report.testResults ?? []) {
+                  for (const assertion of file.assertionResults ?? []) {
+                    if (assertion.status === 'failed') {
+                      failing.push(`- \`${assertion.fullName}\` (${file.name.replace(`${process.cwd()}/`, '')})`)
+                    }
+                  }
+                }
+              } catch (error) {
+                failing.push(`- Could not parse canary-report.json: ${error.message}`)
+              }
+            }
+
+            const ok = typecheck === 'success' && test === 'success'
+            const lines = [
+              marker,
+              `### Canary report — ${new Date().toISOString().slice(0, 10)}`,
+              '',
+              `- typecheck: **${typecheck}**`,
+              `- tests: **${test}**`,
+              `- logs: ${runUrl}`,
+              '',
+            ]
+            if (failing.length) {
+              lines.push('#### Failing tests', '', ...failing.slice(0, 50), '')
+            }
+            if (ok) {
+              lines.push('No regressions against the next majors. ✅')
+            }
+
+            const body = lines.join('\n')
+            const { owner, repo } = context.repo
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number,
+            })
+            const existing = comments.find((c) => c.body?.includes(marker))
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body })
+            }
+
+      - name: Fail canary on regressions
+        if: steps.typecheck.outcome != 'success' || steps.test.outcome != 'success'
+        run: |
+          echo "::error::Canary failed against next majors; see the pinned issue and run logs."
+          exit 1

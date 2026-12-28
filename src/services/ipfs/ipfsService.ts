@@ -1,5 +1,6 @@
 import { env } from '@/config/env'
 import { knownTemplateMetadata } from '@/data/knownTemplateMetadata'
+import { injectFault } from '@/services/faults/faults'
 import { apiClient } from '@/services/http/client'
 import { toApiError } from '@/services/http/errors'
 import type { PortfolioContent, Template, TemplateMetadata } from '@/types'
@@ -7,7 +8,14 @@ import { canonicalizeJson } from './canonicalJson'
 import { cidCache } from './cidCache'
 import { cidFromIpfsUri, computeRawCidV1, isRawCidV1, isValidContractCid } from './cid'
 
-export type IpfsErrorCode = 'too_large' | 'timeout' | 'unreachable' | 'bad_status' | 'invalid' | 'upload'
+export type IpfsErrorCode =
+  | 'too_large'
+  | 'timeout'
+  | 'unreachable'
+  | 'bad_status'
+  | 'invalid'
+  | 'invalid_shape'
+  | 'upload'
 
 export class IpfsError extends Error {
   code: IpfsErrorCode
@@ -15,6 +23,29 @@ export class IpfsError extends Error {
     super(message)
     this.name = 'IpfsError'
     this.code = code
+  }
+}
+
+/** Keys that would let a document pollute Object.prototype when walked or merged. */
+export const DANGEROUS_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype'])
+
+export interface ParseLimits {
+  maxDepth: number
+  maxKeys: number
+}
+
+export const DEFAULT_PARSE_LIMITS: ParseLimits = { maxDepth: 32, maxKeys: 10_000 }
+
+/**
+ * Parses JSON text and walks it into null-prototype objects, rejecting dangerous keys and
+ * documents that exceed the depth/key limits with `IpfsError('invalid_shape')`.
+ */
+export const safeParseJson = (text: string, limits: ParseLimits = DEFAULT_PARSE_LIMITS): unknown => {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new IpfsError('The document is not valid JSON.')
   }
 
   let keys = 0
@@ -56,20 +87,37 @@ const invalidShape = (what: string): never => {
   throw new IpfsError(`The document is not a valid ${what}.`, 'invalid_shape')
 }
 
+/** BCP 47 language tag (RFC 5646): language[-script][-region][-variant]*[-extension]*. */
+const BCP47_TAG = /^[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|\d{3}))?(-([a-z0-9]{5,8}|\d[a-z0-9]{3}))*$/i
+
+/** True when `tag` is a well-formed BCP 47 language tag (e.g. `en`, `pt-BR`, `zh-Hant-TW`). */
+export const isBcp47Tag = (tag: unknown): tag is string => typeof tag === 'string' && BCP47_TAG.test(tag)
+
+const isVariant = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value.name === 'string' &&
+  typeof value.headline === 'string' &&
+  typeof value.bio === 'string' &&
+  isStringArray(value.skills) &&
+  isStringArray(value.links) &&
+  isStringRecord(value.sections)
+
 /** Structural guard for a portfolio document pinned to IPFS. */
 export const isPortfolioContent = (value: unknown): value is PortfolioContent => {
   if (!isRecord(value)) return false
+  if (!isVariant(value)) return false
+  if (value.default_locale !== undefined && !isBcp47Tag(value.default_locale)) return false
+  if (value.locales !== undefined) {
+    if (!isRecord(value.locales)) return false
+    for (const [tag, variant] of Object.entries(value.locales)) {
+      if (!isBcp47Tag(tag) || !isVariant(variant)) return false
+    }
+  }
   return (
     value.schema_version === 1 &&
     typeof value.folder === 'string' &&
     typeof value.template_id === 'number' &&
     Number.isInteger(value.template_id) &&
-    typeof value.name === 'string' &&
-    typeof value.headline === 'string' &&
-    typeof value.bio === 'string' &&
-    isStringArray(value.skills) &&
-    isStringArray(value.links) &&
-    isStringRecord(value.sections) &&
     typeof value.updated_at === 'string'
   )
 }
@@ -215,8 +263,9 @@ export const ipfsService = {
   fetchJson: async <T>(cid: string, options: { signal?: AbortSignal; timeoutMs?: number; maxBytes?: number } = {}): Promise<T> => {
     const parse = (bytes: Uint8Array): T => {
       try {
-        return JSON.parse(new TextDecoder().decode(bytes)) as T
-      } catch {
+        return safeParseJson(new TextDecoder().decode(bytes)) as T
+      } catch (error) {
+        if (error instanceof IpfsError) throw error
         throw new IpfsError(`Content at ${cid} is not valid JSON.`)
       }
     }
@@ -236,6 +285,8 @@ export const ipfsService = {
     const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal
     const timeoutError = () =>
       new IpfsError(`The IPFS gateway (${env.ipfsGatewayUrl}) took too long to respond. Try again in a moment.`, 'timeout')
+
+    if (import.meta.env.DEV) await injectFault('ipfs')
 
     let response: Response
     try {

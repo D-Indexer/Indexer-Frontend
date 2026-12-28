@@ -2,35 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import type { FocusEvent } from 'react'
 import { useNavigationType } from 'react-router-dom'
 import { Button, EmptyState, ErrorMessage, LoadingState, SectionHeader } from '@/components/ui'
-import { ExploreCard, useExplorePortfolios, useWindowedRows } from '@/features/explore'
+import { FormField } from '@/components/forms'
+import { ExploreCard, useExplorePortfolios } from '@/features/explore'
 import { PageContainer } from '@/layouts'
 import { exploreScrollEntry } from '@/services/storage/keys'
 
 export const ExplorePage = () => {
-  const { items, nextCursor, loading, error, loadMore, retry } = useExplorePortfolios()
-  const navigationType = useNavigationType()
-  const listRef = useRef<HTMLUListElement>(null)
-  const [focusedIndex, setFocusedIndex] = useState<number | null>(null)
-  const { rows, totalSize, measureRow } = useWindowedRows(items.length, listRef, { keepIndex: focusedIndex })
-  const restored = useRef(false)
-
-  // Remember where the feed was left so a back navigation (POP) returns to the same place.
-  useEffect(() => {
-    return () => exploreScrollEntry.write(window.scrollY)
-  }, [])
-
-  useEffect(() => {
-    if (restored.current || navigationType !== 'POP' || loading || items.length === 0) return
-    restored.current = true
-    const saved = exploreScrollEntry.read()
-    exploreScrollEntry.clear()
-    if (saved && saved > 0) window.scrollTo(0, saved)
-  }, [items.length, loading, navigationType])
-
-  const onFocus = (event: FocusEvent<HTMLUListElement>) => {
-    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-index]')
-    if (row) setFocusedIndex(Number(row.dataset.index))
-  }
+  const { items, nextCursor, loading, error, loadMore, retry, filters, setFilter } =
+    useExplorePortfolios()
 
   return (
     <PageContainer>
@@ -39,6 +18,36 @@ export const ExplorePage = () => {
         title="Explore portfolios"
         description="Recently minted or updated portfolios from the indexer. Each card is checked against the Folder contract when it scrolls into view."
       />
+      <div className="explore-filters" role="search">
+        <FormField label="Name prefix" htmlFor="explore-q">
+          <input
+            id="explore-q"
+            type="search"
+            value={filters.q}
+            placeholder="jane"
+            onChange={(event) => setFilter('q', event.target.value)}
+          />
+        </FormField>
+        <FormField label="Template" htmlFor="explore-template">
+          <input
+            id="explore-template"
+            type="number"
+            min={0}
+            value={filters.template}
+            placeholder="Any"
+            onChange={(event) => setFilter('template', event.target.value)}
+          />
+        </FormField>
+        <FormField label="Skill" htmlFor="explore-skill">
+          <input
+            id="explore-skill"
+            type="text"
+            value={filters.skill}
+            placeholder="rust"
+            onChange={(event) => setFilter('skill', event.target.value)}
+          />
+        </FormField>
+      </div>
       {items.length > 0 ? (
         <ul
           ref={listRef}

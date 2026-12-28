@@ -4,16 +4,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/gen-help-index.mjs && vite build",
     "build:embed": "vite build --config vite.embed.config.ts && node scripts/embed-size.mjs",
     "preview": "vite preview",
-    "lint": "eslint src --ext .ts,.tsx",
+    "lint": "eslint src --ext .ts,.tsx --max-warnings 0",
     "commitlint": "commitlint --edit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:mutation": "stryker run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:tours": "node scripts/check-tours.mjs"
   },
   "dependencies": {
     "@ipld/car": "^5.4.0",
@@ -47,6 +48,7 @@
     "eslint-plugin-jsdoc": "^46.9.0",
     "fast-check": "^3.23.2",
     "jsdom": "^26.1.0",
+    "knip": "^5.33.0",
     "lint-staged": "^15.2.0",
     "prettier": "^3.2.0",
     "simple-git-hooks": "^2.11.0",

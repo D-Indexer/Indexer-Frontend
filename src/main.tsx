@@ -1,8 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, HashRouter } from 'react-router-dom'
-import { App } from './App'
+import { RouterProvider } from 'react-router-dom'
 import { ConfigErrorScreen } from './app/config/ConfigErrorScreen'
+import { createAppRouter } from './app/routing/createAppRouter'
 import { envErrors, resourceHints } from './config/env'
 import './styles/index.css'
 
@@ -25,7 +25,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     {envErrors.length > 0 ? (
       <ConfigErrorScreen issues={envErrors} />
     ) : (
-      <App />
+      <RouterProvider router={createAppRouter()} />
     )}
   </React.StrictMode>,
 )
