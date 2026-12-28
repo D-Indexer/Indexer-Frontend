@@ -1,4 +1,5 @@
 import { rpc } from '@stellar/stellar-sdk'
+import { injectFault } from '@/services/faults/faults'
 
 /** Minimal surface of `rpc.Server` the pool needs; keeps the pool unit-testable. */
 export interface RpcProvider {
@@ -7,8 +8,7 @@ export interface RpcProvider {
   sendTransaction: (tx: unknown) => Promise<unknown>
   getTransaction: (hash: string) => Promise<unknown>
   getLatestLedger: () => Promise<{ sequence: number }>
-  getVersionInfo?: () => Promise<{ protocol?: number; version?: string }>
-  getNetwork?: () => Promise<{ passphrase?: string; protocol?: number }>
+  getLedgerEntries?: (...keys: unknown[]) => Promise<{ entries: unknown[] }>
 }
 
 /** Protocol range this SDK build is known to speak. */
@@ -43,6 +43,8 @@ export interface RpcPoolOptions {
   maxLedgerLag?: number
   /** How long a health/latency probe is trusted before it is refreshed. */
   probeTtlMs?: number
+  /** How long a per-account `minLedger` requirement is honoured before it expires. */
+  minLedgerTtlMs?: number
   now?: () => number
   createServer?: (url: string) => RpcProvider
 }
@@ -99,6 +101,7 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
   const cooldownMs = options.cooldownMs ?? 30_000
   const maxLedgerLag = options.maxLedgerLag ?? 5
   const probeTtlMs = options.probeTtlMs ?? 15_000
+  const minLedgerTtlMs = options.minLedgerTtlMs ?? 30_000
   const now = options.now ?? (() => Date.now())
   const createServer = options.createServer ?? defaultCreateServer
 
@@ -115,7 +118,30 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
     probedAt: 0,
   }))
 
+  /** Per-account read-your-writes requirement: reads must hit a provider at or above `minLedger`. */
+  const minLedgers = new Map<string, { minLedger: number; expiresAt: number }>()
+
   const bestLedger = () => providers.reduce((best, provider) => Math.max(best, provider.ledger), 0)
+
+  /** Drops expired requirements and returns the still-active `minLedger` for `account`, if any. */
+  const activeMinLedger = (account?: string): number | null => {
+    if (!account) return null
+    const entry = minLedgers.get(account)
+    if (!entry) return null
+    if (entry.expiresAt <= now()) {
+      minLedgers.delete(account)
+      return null
+    }
+    return entry.minLedger
+  }
+
+  /** Records that `account` was written at `ledger`; reads for it must not use older providers. */
+  const requireMinLedger = (account: string, ledger: number) => {
+    if (!account || !Number.isFinite(ledger) || ledger <= 0) return
+    const existing = activeMinLedger(account)
+    const minLedger = existing === null ? ledger : Math.max(existing, ledger)
+    minLedgers.set(account, { minLedger, expiresAt: now() + minLedgerTtlMs })
+  }
 
   const isHealthy = (provider: ProviderState) => provider.cooldownUntil <= now()
 
@@ -130,14 +156,16 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
     return best > 0 && provider.ledger > 0 && best - provider.ledger > maxLedgerLag
   }
 
-  /** Healthy, non-throttled providers first, then by latency, then by configured order. */
-  const ordered = () => {
-    const available = providers.filter((provider) => isHealthy(provider) && !isThrottled(provider))
-    const healthy = available.filter((provider) => !isLagging(provider))
-    const candidates = healthy.length > 0 ? healthy : available
-    const pool = candidates.length > 0 ? candidates : providers.filter(isHealthy)
-    const fallback = pool.length > 0 ? pool : providers
-    return [...fallback].sort((a, b) => a.latencyMs - b.latencyMs)
+  /**
+   * Healthy providers first, then by latency, then by configured order. When `minLedger` is set,
+   * only providers whose latest ledger is at least `minLedger` are eligible.
+   */
+  const ordered = (minLedger: number | null = null) => {
+    const eligible = minLedger === null ? providers : providers.filter((provider) => provider.ledger >= minLedger)
+    const healthy = eligible.filter((provider) => isHealthy(provider) && !isLagging(provider))
+    const candidates = healthy.length > 0 ? healthy : eligible.filter(isHealthy)
+    const pool = candidates.length > 0 ? candidates : eligible
+    return [...pool].sort((a, b) => a.latencyMs - b.latencyMs)
   }
 
   const markSuccess = (provider: ProviderState, startedAt: number) => {
@@ -174,13 +202,17 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
   }
 
   const read = async <T>(call: (server: RpcProvider) => Promise<T>): Promise<T> => {
+    if (import.meta.env.DEV) await injectFault('rpc')
     await probe()
+    const minLedger = activeMinLedger(account)
     let lastError: unknown
-    for (const provider of ordered()) {
+    for (const provider of ordered(minLedger)) {
       const startedAt = now()
       try {
         const result = await call(provider.server)
         markSuccess(provider, startedAt)
+        // The requirement is satisfied once a provider at or above `minLedger` answered.
+        if (minLedger !== null && account) minLedgers.delete(account)
         return result
       } catch (error) {
         // "Not found" is a real answer, not a provider outage: do not fail over.
@@ -205,6 +237,7 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
    * same transaction twice. The caller surfaces the error and decides whether to try again.
    */
   const send = async <T>(call: (server: RpcProvider) => Promise<T>): Promise<T> => {
+    if (import.meta.env.DEV) await injectFault('rpc')
     await probe()
     const [provider] = ordered()
     const startedAt = now()
@@ -240,55 +273,28 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
     return (await read((server) => server.getTransaction(hash))) as T
   }
 
-  /**
-   * Quorum read: queries every healthy provider in parallel and compares the decoded results.
-   * Tolerates small ledger gaps (a provider lagging within `maxLedgerLag` is not a conflict).
-   * Returns the agreed value plus every provider consulted, or a conflict when providers disagree.
-   */
-  const quorumRead = async <T>(
-    call: (server: RpcProvider) => Promise<T>,
-    equals: (a: T, b: T) => boolean = (a, b) => JSON.stringify(a) === JSON.stringify(b),
-  ): Promise<QuorumResult<T>> => {
-    await probe()
-    const candidates = ordered()
-    const settled = await Promise.all(
-      candidates.map(async (provider) => {
-        const startedAt = now()
-        try {
-          const value = await call(provider.server)
-          markSuccess(provider, startedAt)
-          return { url: provider.url, ok: true as const, value }
-        } catch (error) {
-          markFailure(provider)
-          return { url: provider.url, ok: false as const, error }
-        }
-      }),
-    )
-    const consulted = settled.map((entry) => entry.url)
-    const successes = settled.filter((entry): entry is { url: string; ok: true; value: T } => entry.ok)
-    if (successes.length === 0) {
-      const first = settled.find((entry) => !entry.ok)
-      throw first && !first.ok ? first.error : new Error('No RPC provider answered the quorum read.')
+  /** Snapshot of provider health for the debug panel. */
+  const health = () =>
+    providers.map((provider) => ({
+      url: provider.url,
+      healthy: isHealthy(provider),
+      failures: provider.failures,
+      latencyMs: Number.isFinite(provider.latencyMs) ? provider.latencyMs : null,
+      ledger: provider.ledger,
+      cooldownRemainingMs: Math.max(0, provider.cooldownUntil - now()),
+      lagging: isLagging(provider),
+    }))
+
+  /** Forces the next call to use the provider at `index` by putting the others in cooldown. */
+  const forceProvider = (index: number) => {
+    const target = providers[index]
+    if (!target) return false
+    for (const provider of providers) {
+      if (provider !== target) provider.cooldownUntil = now() + cooldownMs
     }
-    const [first, ...rest] = successes
-    const conflict = rest.some((entry) => !equals(first.value, entry.value))
-    if (conflict) return { status: 'conflict', value: null, providers: consulted }
-    return {
-      status: successes.length > 1 ? 'verified' : 'verified-single-source',
-      value: first.value,
-      providers: consulted,
-    }
+    target.cooldownUntil = 0
+    return true
   }
 
-  return { read, send, poll, probe, providers, quorumRead }
-}
-
-export type QuorumStatus = 'verified' | 'verified-single-source' | 'conflict'
-
-export interface QuorumResult<T> {
-  status: QuorumStatus
-  /** The agreed value, or null on conflict. */
-  value: T | null
-  /** Every provider URL consulted for this read. */
-  providers: string[]
+  return { read, send, poll, probe, providers, health, forceProvider }
 }

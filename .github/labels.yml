@@ -1,0 +1,58 @@
+# Source of truth for repository labels.
+# Recreate labels in a fork by running the "Labels" workflow (workflow_dispatch).
+# Synced by .github/workflows/labels.yml (dry-run on PRs, apply on main).
+
+- name: area: dx
+  color: 1d76db
+  description: Developer experience, tooling and CI
+- name: area: governance
+  color: 5319e7
+  description: Repository governance, triage and process
+- name: area: frontend
+  color: 0e8a16
+  description: UI, pages, components and styles
+- name: area: services
+  color: 006b75
+  description: Data sources, adapters and Stellar/IPFS services
+- name: area: contracts
+  color: b60205
+  description: Contract bindings, errors and state integrity
+- name: area: docs
+  color: 0075ca
+  description: Documentation and ADRs
+- name: area: tests
+  color: fbca04
+  description: Test suites, fixtures and coverage
+- name: area: security
+  color: d93f0b
+  description: Security, secrets and supply chain
+
+- name: needs-triage
+  color: ededed
+  description: Awaiting maintainer triage
+- name: needs-response
+  color: d4c5f9
+  description: Waiting on the reporter for more information
+- name: stale
+  color: 795548
+  description: Inactive pull request marked for closure
+
+- name: priority: critical
+  color: b60205
+  description: Must be addressed immediately (exempt from stale handling)
+- name: priority: high
+  color: d93f0b
+  description: High priority (exempt from stale handling)
+- name: priority: medium
+  color: fbca04
+  description: Medium priority (exempt from stale handling)
+- name: priority: low
+  color: 0e8a16
+  description: Low priority (exempt from stale handling)
+
+- name: good first issue
+  color: 7057ff
+  description: Good for newcomers
+- name: Stellar Wave
+  color: 00d4aa
+  description: Stellar Wave Program contribution

@@ -29,6 +29,52 @@ export const getInvalidUrls = (values: string[]) => {
   return values.filter((value) => !isHttpUrl(value))
 }
 
+export const MAX_AVAILABILITY_MONTHS = 6
+export const MAX_AVAILABILITY_NOTE_LENGTH = 140
+
+/** Adds calendar months to a UTC date, clamping the day to the target month's last day. */
+const addMonths = (date: Date, months: number): Date => {
+  const year = date.getUTCFullYear()
+  const month = date.getUTCMonth() + months
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay)))
+}
+
+/** Latest `until` date allowed for an availability window, as `YYYY-MM-DD`. */
+export const maxAvailabilityUntil = (now: Date): string => addMonths(now, MAX_AVAILABILITY_MONTHS).toISOString().slice(0, 10)
+
+/** True when `until` is a valid `YYYY-MM-DD` date that has not passed at `now` (UTC day granularity). */
+export const isAvailabilityCurrent = (until: string, now: Date): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return false
+  const parsed = new Date(`${until}T23:59:59.999Z`)
+  if (Number.isNaN(parsed.getTime())) return false
+  return parsed.getTime() >= now.getTime()
+}
+
+/**
+ * Mirrors the content-model rule for `availability`: a known status, an `until` date within the
+ * 6-month horizon from `now`, and an optional note within the length cap. Returns an error or null.
+ */
+export const validateAvailability = (
+  availability: { status: string; until: string; note?: string },
+  now: Date,
+): string | null => {
+  if (!['open_to_work', 'freelance', 'not_available'].includes(availability.status)) return 'Choose an availability status.'
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(availability.until)) return 'Enter an end date (YYYY-MM-DD).'
+  const until = new Date(`${availability.until}T00:00:00.000Z`)
+  if (Number.isNaN(until.getTime())) return 'Enter a valid end date.'
+  if (until.getTime() < Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) {
+    return 'The end date cannot be in the past.'
+  }
+  if (availability.until > maxAvailabilityUntil(now)) {
+    return `The end date must be within ${MAX_AVAILABILITY_MONTHS} months.`
+  }
+  if ((availability.note ?? '').length > MAX_AVAILABILITY_NOTE_LENGTH) {
+    return `Keep the note under ${MAX_AVAILABILITY_NOTE_LENGTH} characters.`
+  }
+  return null
+}
+
 export const FOLDER_SUFFIX = '.folder'
 export const MAX_FOLDER_NAME_BYTES = 64
 export const MIN_FOLDER_LABEL_LENGTH = 3

@@ -1,5 +1,7 @@
+import { Link } from 'react-router-dom'
 import { ExternalLink } from '@/components/ui'
 import { buildCommit, env } from '@/config/env'
+import { appRoutes } from '@/config/routes'
 import { explorerLinks, shortenKey } from '@/services'
 
 const REPO_URL = 'https://github.com/D-Indexer/Indexer-Frontend'
@@ -19,6 +21,8 @@ export const Footer = () => {
           </ExternalLink>
           {' · '}
           <ExternalLink href={`${REPO_URL}/attestations`}>build provenance</ExternalLink>
+          {' · '}
+          <Link to={appRoutes.accessibility}>Accessibility</Link>
         </span>
         <span>
           Stellar {env.stellarNetwork}

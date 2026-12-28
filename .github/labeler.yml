@@ -1,0 +1,72 @@
+# Paths -> area labels for pull requests (actions/labeler v5 format).
+
+area: frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/pages/**
+          - src/components/**
+          - src/layouts/**
+          - src/styles/**
+          - src/features/**/components/**
+          - src/features/public-portfolio/templates/**
+
+area: services:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/services/**
+          - src/hooks/**
+          - src/store/**
+
+area: contracts:
+  - changed-files:
+      - any-glob-to-any-file:
+          - contract.lock.json
+          - src/services/stellar/**
+          - src/services/errors/**
+          - scripts/check-contract-errors.mjs
+
+area: docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - docs/**
+          - '*.md'
+          - .github/ISSUE_TEMPLATE/**
+
+area: tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/testing/**
+          - '**/*.test.ts'
+          - '**/*.test.tsx'
+          - playwright.config.ts
+          - stryker.config.json
+
+area: dx:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**
+          - scripts/**
+          - package.json
+          - tsconfig*.json
+          - vite*.config.ts
+          - .eslintrc.cjs
+          - .prettierrc.json
+
+area: security:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .gitleaks.toml
+          - .github/workflows/scorecard.yml
+          - src/services/ipfs/**
+          - src/services/stellar/sep10Client.ts
+
+area: governance:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/labels.yml
+          - .github/labeler.yml
+          - .github/ISSUE_TEMPLATE/**
+          - .github/workflows/labels.yml
+          - .github/workflows/labeler.yml
+          - .github/workflows/stale.yml
+          - .github/workflows/triage-report.yml
