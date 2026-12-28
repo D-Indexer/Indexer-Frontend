@@ -14,3 +14,7 @@ apiClient.interceptors.request.use((config) => {
   if (config.headers) Object.assign(config.headers, traceHeaders)
   return config
 })
+apiClient.interceptors.request.use(async (config) => {
+  if (import.meta.env.DEV) await injectFault('http')
+  return config
+})
