@@ -40,8 +40,8 @@ jobs:
       VITE_API_URL: ${{ vars.E2E_API_URL }}
       VITE_FOLDER_CONTRACT_ID: ${{ vars.E2E_FOLDER_CONTRACT_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -52,7 +52,7 @@ jobs:
         run: npx playwright test e2e/freighter --project=desktop
       - name: Upload Playwright report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-freighter-report
           path: playwright-report
