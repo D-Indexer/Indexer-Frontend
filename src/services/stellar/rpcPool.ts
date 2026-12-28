@@ -167,5 +167,28 @@ export const createRpcPool = (urls: string[], options: RpcPoolOptions = {}) => {
     return (await read((server) => server.getTransaction(hash))) as T
   }
 
-  return { read, send, poll, probe, providers }
+  /** Snapshot of provider health for the debug panel. */
+  const health = () =>
+    providers.map((provider) => ({
+      url: provider.url,
+      healthy: isHealthy(provider),
+      failures: provider.failures,
+      latencyMs: Number.isFinite(provider.latencyMs) ? provider.latencyMs : null,
+      ledger: provider.ledger,
+      cooldownRemainingMs: Math.max(0, provider.cooldownUntil - now()),
+      lagging: isLagging(provider),
+    }))
+
+  /** Forces the next call to use the provider at `index` by putting the others in cooldown. */
+  const forceProvider = (index: number) => {
+    const target = providers[index]
+    if (!target) return false
+    for (const provider of providers) {
+      if (provider !== target) provider.cooldownUntil = now() + cooldownMs
+    }
+    target.cooldownUntil = 0
+    return true
+  }
+
+  return { read, send, poll, probe, providers, health, forceProvider }
 }
