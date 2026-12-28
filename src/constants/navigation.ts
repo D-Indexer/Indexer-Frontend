@@ -5,4 +5,5 @@ export const navigationItems = [
   { label: 'My Folder', href: appRoutes.dashboard },
   { label: 'Templates', href: appRoutes.templates },
   { label: 'Explore', href: appRoutes.explore },
+  { label: 'Help', href: appRoutes.help },
 ] as const
