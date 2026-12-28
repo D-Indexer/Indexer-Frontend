@@ -116,5 +116,15 @@ export const loadPublicPortfolio = async (folderName: string): Promise<PublicPor
     }
   }
 
-  return { cid, content, contentError, divergence, folder, templateId, verification }
+  const facts: VerificationFacts = {
+    contractId: env.folderContractId,
+    network: env.network,
+    owner: folder.owner,
+    onChainCid: verification.status === 'verified' ? verification.onChainCid : null,
+    templateId,
+    mintedAt: verification.status === 'verified' ? verification.onChain.mintedAt : null,
+    contentLoaded: content !== null,
+  }
+
+  return { cid, content, contentError, contentInvalid, divergence, facts, folder, templateId, verification }
 }
