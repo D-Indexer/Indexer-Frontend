@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { execFileSync } from 'node:child_process'
 import path from 'path'
@@ -28,10 +28,37 @@ const readCommit = () => {
 
 const buildCommit = readCommit()
 
+/**
+ * Build time recorded in `version.json`. With `SOURCE_DATE_EPOCH` set it is that fixed instant,
+ * so reproducible builds stay byte-identical; otherwise it is the current time.
+ */
+const builtAt = process.env.SOURCE_DATE_EPOCH
+  ? new Date(Number(process.env.SOURCE_DATE_EPOCH) * 1000).toISOString()
+  : new Date().toISOString()
+
+/**
+ * Emits `version.json` (commit and build time) next to `index.html`. The running app compares
+ * it with its own commit after a chunk-load failure (issue #386, `src/utils/lazyWithRecovery.ts`).
+ */
+const emitVersionJson = (): Plugin => ({
+  name: 'emit-version-json',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({
+      type: 'asset',
+      fileName: 'version.json',
+      source: `${JSON.stringify({ commit: buildCommit, builtAt }, null, 2)}\n`,
+    })
+  },
+})
+
 export default defineConfig({
   // Relative asset paths so the bundle works from any gateway path (`/ipfs/<cid>/`).
   base: './',
-  plugins: [react()],
+  plugins: [react(), emitVersionJson()],
+  define: {
+    __BUILD_COMMIT__: JSON.stringify(buildCommit),
+  },
   build: {
     // Hidden source maps are uploaded to the error reporter at release and are
     // not referenced from the shipped bundles.

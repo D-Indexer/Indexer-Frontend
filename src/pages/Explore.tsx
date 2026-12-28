@@ -1,7 +1,11 @@
+import { useEffect, useRef, useState } from 'react'
+import type { FocusEvent } from 'react'
+import { useNavigationType } from 'react-router-dom'
 import { Button, EmptyState, ErrorMessage, LoadingState, SectionHeader } from '@/components/ui'
 import { FormField } from '@/components/forms'
 import { ExploreCard, useExplorePortfolios } from '@/features/explore'
 import { PageContainer } from '@/layouts'
+import { exploreScrollEntry } from '@/services/storage/keys'
 
 export const ExplorePage = () => {
   const { items, nextCursor, loading, error, loadMore, retry, filters, setFilter } =
@@ -45,10 +49,34 @@ export const ExplorePage = () => {
         </FormField>
       </div>
       {items.length > 0 ? (
-        <ul className="explore-list" aria-label="Recent portfolios">
-          {items.map((item) => (
-            <ExploreCard key={item.owner} item={item} />
-          ))}
+        <ul
+          ref={listRef}
+          className="explore-list"
+          aria-label="Recent portfolios"
+          style={{ position: 'relative', height: totalSize }}
+          onFocus={onFocus}
+        >
+          {rows.map(({ index, start }) => {
+            const item = items[index]
+            return (
+              <ExploreCard
+                key={item.owner}
+                item={item}
+                data-index={index}
+                aria-setsize={nextCursor ? -1 : items.length}
+                aria-posinset={index + 1}
+                rowRef={(node) => measureRow(index, node)}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  transform: `translateY(${start}px)`,
+                  paddingBottom: 'var(--space-4)',
+                }}
+              />
+            )
+          })}
         </ul>
       ) : null}
       {loading ? <LoadingState label="Loading portfolios…" /> : null}

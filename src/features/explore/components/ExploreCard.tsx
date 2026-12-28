@@ -21,8 +21,14 @@ const badges: Record<Status | 'demo', { label: string; tone: BadgeTone }> = {
   demo: { label: 'Demo data, not verified', tone: 'warning' },
 }
 
+export interface ExploreCardProps extends Omit<ComponentPropsWithoutRef<'li'>, 'children'> {
+  item: ExplorePortfolio
+  /** Receives the row element so the virtualised list can measure its height. */
+  rowRef?: (node: HTMLLIElement | null) => void
+}
+
 /** Calls `verify_portfolio` only once the card has scrolled into view, to limit RPC load. */
-export const ExploreCard = ({ item }: { item: ExplorePortfolio }) => {
+export const ExploreCard = ({ item, rowRef, ...liProps }: ExploreCardProps) => {
   const { ref, inView } = useInView<HTMLLIElement>()
   const [status, setStatus] = useState<Status>('pending')
   const navigate = useNavigate()
@@ -43,7 +49,13 @@ export const ExploreCard = ({ item }: { item: ExplorePortfolio }) => {
 
   const badge = badges[env.demoMode ? 'demo' : status]
   return (
-    <li ref={ref}>
+    <li
+      {...liProps}
+      ref={(node) => {
+        ref.current = node
+        rowRef?.(node)
+      }}
+    >
       <Card className="explore-card">
         <div>
           <h2 className="explore-card__title" style={{ viewTransitionName: sharedName }}>

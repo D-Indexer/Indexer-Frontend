@@ -11,6 +11,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk'
 import { env } from '@/config/env'
+import { beginTransaction, endTransaction } from '@/services/transactionActivity'
 import { describeContractError, extractContractErrorCode, getContractErrorCodeString } from './contractErrors'
 import { decodeFeeReceipt, type FeeReceipt } from './feeReceipt'
 import { getNetworkPassphrase } from './network'
@@ -182,7 +183,7 @@ export const stellarService = {
    * Sequence diagrams (claim, mint, update, public verification) with trust boundaries:
    * `docs/architecture.md#flows`.
    */
-  invoke: async (owner: string, write: FolderWrite, sign: TxSigner, onStage?: (stage: TxStage) => void, signal?: AbortSignal): Promise<TxResult> => {
+  invoke: trackInFlight(async (owner: string, write: FolderWrite, sign: TxSigner, onStage?: (stage: TxStage) => void, signal?: AbortSignal): Promise<TxResult> => {
     const networkPassphrase = getNetworkPassphrase()
     onStage?.('preparing')
     const account = await loadAccount(owner)
@@ -232,7 +233,7 @@ export const stellarService = {
       hash: sent.hash,
       pending: true,
     })
-  },
+  }),
 
   /** Soroban RPC health plus the latest ledger it knows about (used by the status page). */
   getRpcHealth: async (): Promise<{ latestLedger: number; latestLedgerCloseTime: number }> => {

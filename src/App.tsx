@@ -1,11 +1,12 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { routeDefinitions } from '@/app/routing'
 import { LoadingState } from '@/components/ui'
 import { appRoutes } from '@/config/routes'
 import { AppLayout } from '@/layouts/AppLayout'
+import { lazyWithRecovery } from '@/utils/lazyWithRecovery'
 
-const PublicPortfolioPage = lazy(() =>
+const PublicPortfolioPage = lazyWithRecovery(() =>
   import('@/pages/PublicPortfolio').then((module) => ({ default: module.PublicPortfolioPage })),
 )
 

@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Markdown, safeHref } from './Markdown'
@@ -54,5 +55,37 @@ describe('Markdown', () => {
       })
       root.querySelectorAll('a').forEach((a) => expect(/^(https?:|mailto:)/.test(a.getAttribute('href') ?? '')).toBe(true))
     }
+  })
+
+  describe('properties (fast-check, #383)', () => {
+    const markdownTokens = ['<b>', '</b>', '<script>', '<img src=x onerror=x>', '[a](javascript:x)', '[b](https://x.y)', '![i](http://i)', '**', '*', '`', '```\n', '# ', '> ', '- ', '1. ', '\n', '\n\n', '<!--', '&lt;', '[c]: javascript:x\n[c]', '[d](<JaVaScRiPt:x>)', '[e](data:text/html,x)']
+    const source = fc
+      .array(fc.oneof(fc.string({ unit: 'binary', maxLength: 6 }), fc.constantFrom(...markdownTokens)), { maxLength: 24 })
+      .map((parts) => parts.join(''))
+
+    it('never produces raw HTML elements or javascript: links, for any input', () => {
+      fc.assert(
+        fc.property(source, (text) => {
+          const html = renderToStaticMarkup(<Markdown source={text} />)
+          // Text is escaped by React, so every "<" that starts a tag is a real element.
+          for (const [, tag] of html.matchAll(/<([a-zA-Z][a-zA-Z0-9]*)/g)) {
+            expect(ALLOWED_TAGS.has(tag.toUpperCase()), `${tag} from ${JSON.stringify(text)}`).toBe(true)
+          }
+          for (const [, href] of html.matchAll(/href="([^"]*)"/g)) {
+            expect(/^(https?:|mailto:)/.test(href), `${href} from ${JSON.stringify(text)}`).toBe(true)
+          }
+        }),
+        { seed: 383 },
+      )
+    })
+
+    it('renders pathological nesting within a generous time budget', () => {
+      const inputs = ['> '.repeat(500) + 'x', '*'.repeat(5000) + 'x', '['.repeat(2000) + 'x'.repeat(10)]
+      for (const input of inputs) {
+        const started = performance.now()
+        renderToStaticMarkup(<Markdown source={input} />)
+        expect(performance.now() - started).toBeLessThan(2000)
+      }
+    })
   })
 })

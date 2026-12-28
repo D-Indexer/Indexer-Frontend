@@ -1,11 +1,12 @@
-import React, { lazy } from 'react'
+import React from 'react'
+import { lazyWithRecovery } from '@/utils/lazyWithRecovery'
 import { GenericLayout } from './layouts/GenericLayout'
 import type { TemplateRendererProps } from './types'
 
-// Lazy loaded layout chunks
-const DeveloperLayout = lazy(() => import('./layouts/DeveloperLayout'))
-const DesignerLayout = lazy(() => import('./layouts/DesignerLayout'))
-const OperationsLayout = lazy(() => import('./layouts/OperationsLayout'))
+// Lazy loaded layout chunks (with version-skew recovery, issue #386)
+const DeveloperLayout = lazyWithRecovery(() => import('./layouts/DeveloperLayout'))
+const DesignerLayout = lazyWithRecovery(() => import('./layouts/DesignerLayout'))
+const OperationsLayout = lazyWithRecovery(() => import('./layouts/OperationsLayout'))
 
 export interface TemplateRegistryEntry {
   id: number

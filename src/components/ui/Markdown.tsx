@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useDeferredValue, useMemo, type ReactNode } from 'react'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import type { PhrasingContent, RootContent } from 'mdast'
 
@@ -76,7 +76,13 @@ const renderNode = (node: RootContent | PhrasingContent, key: number): ReactNode
   }
 }
 
-/** Renders a restricted Markdown subset (CommonMark, no raw HTML, no GFM) without `dangerouslySetInnerHTML`. */
-export const Markdown = ({ className, source }: { className?: string; source: string }) => (
-  <div className={className ? `markdown ${className}` : 'markdown'}>{renderNodes(fromMarkdown(source).children)}</div>
-)
+/**
+ * Renders a restricted Markdown subset (CommonMark, no raw HTML, no GFM) without `dangerouslySetInnerHTML`.
+ * The source is deferred and the parse memoised, so typing in the field that feeds the preview is not blocked
+ * by re-parsing the whole document on every keystroke (INP).
+ */
+export const Markdown = ({ className, source }: { className?: string; source: string }) => {
+  const deferredSource = useDeferredValue(source)
+  const children = useMemo(() => renderNodes(fromMarkdown(deferredSource).children), [deferredSource])
+  return <div className={className ? `markdown ${className}` : 'markdown'}>{children}</div>
+}
