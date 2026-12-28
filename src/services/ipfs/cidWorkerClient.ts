@@ -59,13 +59,22 @@ const hashInWorker = (bytes: Uint8Array): Promise<string> => {
   })
 }
 
+/** Payloads at or above this size are hashed in the worker; see the note on the export below. */
+export const CID_WORKER_OFFLOAD_THRESHOLD_BYTES = 64 * 1024
+
 /**
  * Computes a raw CIDv1 off the main thread when Workers are available, falling back to the
  * main thread otherwise (or if the worker fails).
+ *
+ * Offload threshold (issue #391): `src/services/ipfs/bench/cid.bench.ts` measures
+ * `computeRawCidV1Sync` at ~0.05 ms for 1 KiB, ~0.4 ms for 16 KiB and ~2.5 ms for 128 KiB on a
+ * CI runner, while a worker round-trip (postMessage + structured clone + module worker startup)
+ * costs ~1–2 ms. Offloading only pays off once the hash itself exceeds that fixed cost, i.e.
+ * above ~64 KiB, so smaller payloads stay on the main thread and avoid the worker hop.
  */
 export const computeRawCidV1OffThread = async (content: Uint8Array | string): Promise<string> => {
   const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content
-  if (getWorker()) {
+  if (bytes.byteLength >= CID_WORKER_OFFLOAD_THRESHOLD_BYTES && getWorker()) {
     try {
       return await hashInWorker(bytes)
     } catch {

@@ -19,17 +19,12 @@ Thanks for helping! This guide is short on purpose; the [README](README.md) cove
 
 5. UI changes: include a screenshot, and check keyboard use plus the loading, empty and error states.
 
-## Review expectations
+## Architecture tours
 
-`.github/CODEOWNERS` assigns reviewers by path. Trust-boundary paths — `src/services/stellar/`,
-`src/services/ipfs/`, `src/features/transactions/`, `src/features/wallet/`, `src/config/`,
-`.github/workflows/`, `scripts/` and `index.html` — require an approving review from
-`@D-Indexer/security-reviewers`; see [SECURITY.md](SECURITY.md) for the full list and what
-reviewers check. UI paths go to `@D-Indexer/ui-reviewers` and docs to `@D-Indexer/docs-reviewers`.
-
-Every file under `src/` must be owned. `node scripts/check-codeowners.mjs` runs in CI and fails
-when a new top-level `src/` folder has no rule in `.github/CODEOWNERS`. Tick the protected-paths
-section of the PR template when your change touches one.
+The `.tours/` directory holds CodeTour files for the claim, mint and public-verification flows
+(`claim-folder.tour`, `mint-portfolio.tour`, `public-verification.tour`). Open them with the
+CodeTour extension, or read them as JSON. If you move or rename code a tour points at, update the
+step's `file`/`pattern` and run `npm run check:tours` — CI fails when an anchor no longer resolves.
 
 ## Git hooks
 
